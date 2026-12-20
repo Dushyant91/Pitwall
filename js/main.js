@@ -91,6 +91,17 @@ const Engine = {
     n.master.gain.linearRampToValueAtTime(0, t + .4);
   }
 };
+/* continuous engine note for the driving game */
+Engine.drive = function (rpm, vol) {
+  this.init(); if (this.ctx.state !== 'running') this.ctx.resume();
+  const n = this.nodes, now = this.ctx.currentTime, f = rpm / 60 * 3;
+  n.o1.frequency.setTargetAtTime(f, now, .03);
+  n.o2.frequency.setTargetAtTime(f / 2, now, .03);
+  n.o3.frequency.setTargetAtTime(f * 2.01, now, .03);
+  n.filter.frequency.setTargetAtTime(700 + rpm / 5, now, .03);
+  n.master.gain.setTargetAtTime(vol, now, .06);
+};
+window.PW_Engine = Engine;
 const soundBtn = $('#soundBtn');
 soundBtn.addEventListener('click', () => {
   Engine.on = !Engine.on;
@@ -802,7 +813,7 @@ selectTrack(0);
   }
   box.addEventListener('pointerdown', hit);
   addEventListener('keydown', e => {
-    if (e.code !== 'Space') return;
+    if (e.code !== 'Space' || document.body.classList.contains('in-game')) return;
     const r = box.getBoundingClientRect();
     if (r.top < innerHeight && r.bottom > 0 && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); hit(); }
   });
