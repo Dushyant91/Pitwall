@@ -1,7 +1,7 @@
 # PITWALL — Learn Formula 1
 
 An animated, interactive fan-made guide to Formula 1, from the basics up to engineering detail,
-plus a 3D driving game (section 07 · Drive).
+plus a 3D driving game on its own page (`drive.html`).
 
 Serve the folder locally (the driving game needs a web server, not `file://`):
 
@@ -14,6 +14,8 @@ To play on a phone on the same Wi-Fi: `python -m http.server 8080 --bind 0.0.0.0
 
 ## Files
 
+- `index.html` — the learning site (one scrolling page)
+- `drive.html` — the 3D driving game on its own page
 - `js/data.js` — all site content (teams, tracks, quiz, glossary…)
 - `js/main.js` — site animations and interactive sections
 - `js/drive.js` — the driving game: track builder, physics, bridges, tunnels, car, audio, HUD

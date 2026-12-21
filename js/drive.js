@@ -74,6 +74,10 @@ const NIGHT = ['bhr', 'sau', 'sgp', 'lvg', 'qat', 'abu'];
 const DESERT = ['bhr', 'sau', 'qat', 'abu', 'lvg'];
 const SCALE = 0.62;               // tracks are built at 62% of real length for snappier laps
 const sel = JSON.parse(localStorage.getItem('pw-drive') || 'null') || { track: 0, team: 0, laps: 3, mode: 'rookie', cam: 0 };
+{ // "Drive this track" on the main page opens drive.html?track=<id>
+  const q = new URLSearchParams(location.search).get('track'), qi = TRACKS.findIndex(t => t.id === q);
+  if (qi >= 0) sel.track = qi;
+}
 const bestKey = () => `pw-best-${TRACKS[sel.track].id}`;
 
 /* ---------- small helpers shared with the setup screen ---------- */
@@ -139,12 +143,6 @@ function syncSetup() {
 }
 syncSetup();
 
-$('#tvDrive').addEventListener('click', () => {
-  const a = $('.tl-btn.active');
-  if (a) sel.track = +a.dataset.i;
-  syncSetup();
-  $('#drive').scrollIntoView({ behavior: 'smooth' });
-});
 
 /* =========================================================
    GAME AUDIO — real F1 recordings (Wikimedia Commons, CC BY-SA 3.0,
@@ -339,7 +337,7 @@ async function startGame(ai) {
   }
   await new Promise(r => setTimeout(r, 40));
   if (game) game.destroy();
-  try { game = new Game(T, { ...sel, ai }, bank, car); }
+  try { game = new Game(T, { ...sel, ai }, bank, car); window.__pwGame = game; }
   catch (e) {
     console.error(e);
     $('span', ld).innerHTML = 'Your browser could not start WebGL.<br><button class="btn btn-ghost" id="gFailClose">Back</button>';
@@ -397,7 +395,7 @@ class Game {
   /* ---------------- renderer, sky, light ---------------- */
   initRenderer() {
     const T = this.T, host = $('#gCanvas');
-    const r = this.renderer = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    const r = this.renderer = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', logarithmicDepthBuffer: true });   // big landscapes: no far-off flicker
     r.setPixelRatio(Math.min(devicePixelRatio || 1, 1.75));
     r.setSize(host.clientWidth, host.clientHeight);
     r.shadowMap.enabled = true;
@@ -497,6 +495,7 @@ class Game {
     const L0 = new T.CatmullRomCurve3(raw, true, 'centripetal').getLength();
     const S = tr.len * 1000 * SCALE / L0;
     raw = raw.map(p => p.multiplyScalar(S));
+    this.S = S;            // metres per map unit (world.js anchors scenery to the map's control points)
     const curve = new T.CatmullRomCurve3(raw, true, 'centripetal');
     const L = curve.getLength(), N = Math.max(400, Math.round(L / 3));
     const pts = curve.getSpacedPoints(N);
@@ -1429,7 +1428,9 @@ class Game {
     this.shake *= .9;
     const sh = this.shake * .12, jx = (Math.random() - .5) * sh, jy = (Math.random() - .5) * sh;
     let fov = 62;
-    if (this.camMode === 0) {
+    if (this.camOverride) {   // debug / photo camera: game.camOverride = { pos: [x,y,z], at: [x,y,z], fov }
+      const o = this.camOverride; cam.position.set(...o.pos); cam.lookAt(...o.at); fov = o.fov || 60;
+    } else if (this.camMode === 0) {
       const back = 7.2 + c.v * .012; // pull back slightly with speed
       const cy = this.carY || 0;
       this.camY = this.camY == null || this.camSnap ? cy : lerp(this.camY, cy, .12);

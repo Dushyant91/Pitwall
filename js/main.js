@@ -645,6 +645,10 @@ function selectTrack(i) {
   $('#tvFact').textContent = t.fact;
   $('#tvRec').textContent = t.rec;
 }
+$('#tvDrive').addEventListener('click', () => {
+  const a = $('.tl-btn.active'), t = TRACKS[a ? +a.dataset.i : 0];
+  location.href = 'drive.html?track=' + t.id;
+});
 (function trackLoop() {
   requestAnimationFrame(trackLoop);
   const A = trackAnim; if (!A.samples.length) return;

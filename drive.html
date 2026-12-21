@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Drive — PITWALL 3D Lap Simulator</title>
+<meta name="description" content="Drive a 3D Formula 1 car around 24 circuits: pick a track and team, wait for the lights and set a lap time.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Titillium+Web:wght@300;400;600;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css?v=9">
+</head>
+<body class="page-drive">
+
+<div id="cursor"></div><div id="cursorDot"></div>
+<div id="scrollProgress"></div>
+
+<!-- ================= NAV ================= -->
+<nav id="nav">
+  <a href="index.html" class="logo">PIT<span>WALL</span></a>
+  <ul class="nav-links">
+    <li><a href="index.html#basics">Basics</a></li>
+    <li><a href="index.html#car">The Car</a></li>
+    <li><a href="index.html#tyres">Tyres</a></li>
+    <li><a href="index.html#teams">Teams</a></li>
+    <li><a href="index.html#tracks">Tracks</a></li>
+    <li><a href="index.html#strategy">Strategy</a></li>
+    <li><a href="drive.html" class="nav-drive active">Drive</a></li>
+    <li><a href="index.html#history">History</a></li>
+    <li><a href="index.html#quiz">Quiz</a></li>
+  </ul>
+  <button class="burger" id="burger"><i></i><i></i><i></i></button>
+</nav>
+
+<main>
+<!-- ================= DRIVE (3D SIM) ================= -->
+<section id="drive" class="section drive-page">
+  <div class="sec-head reveal">
+    <span class="sec-num">SIM</span>
+    <a href="index.html" class="dp-back">← Back to learning</a>
+    <h2>Take the <em>wheel</em></h2>
+    <p>Pick a circuit and a car, wait for the lights, and set a lap time. Brake before the corners, stay inside the white lines, and use your battery boost on the straights.</p>
+  </div>
+  <div class="drive-setup reveal">
+    <div class="ds-panel">
+      <h4><span>1</span> Choose your circuit</h4>
+      <div class="ds-tracks" id="dsTracks"></div>
+    </div>
+    <div class="ds-panel">
+      <h4><span>2</span> Choose your car</h4>
+      <div class="ds-cars" id="dsCars"></div>
+      <h4><span>3</span> Race settings</h4>
+      <div class="ds-opts">
+        <div><small>LAPS</small><div class="ds-seg" data-opt="laps"><button data-v="1">1</button><button data-v="3">3</button><button data-v="5">5</button></div></div>
+        <div><small>DIFFICULTY</small><div class="ds-seg" data-opt="mode"><button data-v="rookie">Rookie</button><button data-v="pro">Pro</button></div></div>
+        <div><small>CAMERA</small><div class="ds-seg" data-opt="cam"><button data-v="0">Chase</button><button data-v="1">T-Cam</button><button data-v="2">Heli</button></div></div>
+      </div>
+      <p class="ds-mode-note" id="dsModeNote"></p>
+    </div>
+    <div class="ds-preview">
+      <div class="dsp-track"><svg viewBox="-6 -6 112 112"><path id="dspPath"/></svg></div>
+      <svg class="dsp-car" id="dspCar" viewBox="0 0 1000 300"><use href="#carSide"/></svg>
+      <div class="dsp-info">
+        <small id="dspTeam"></small>
+        <h3 id="dspTrack"></h3>
+        <p id="dspMeta"></p>
+        <p class="dsp-best">YOUR BEST <b id="dspBest">—</b></p>
+      </div>
+      <button class="btn btn-red ds-start magnetic" id="dsStart">Lights out <span>→</span></button>
+      <button class="btn btn-ghost ds-demo" id="dsDemo">👀 Watch an AI demo lap</button>
+      <div class="ds-keys">
+        <span><kbd>↑</kbd><kbd>W</kbd> Throttle</span><span><kbd>↓</kbd><kbd>S</kbd> Brake</span><span><kbd>←</kbd><kbd>→</kbd> Steer</span>
+        <span><kbd>Shift</kbd> Boost</span><span><kbd>C</kbd> Camera</span><span><kbd>R</kbd> Reset</span><span><kbd>Esc</kbd> Pause</span><span><kbd>M</kbd> Sound</span>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+
+<!-- ================= GAME OVERLAY ================= -->
+<div id="game" class="game">
+  <div class="g-canvas" id="gCanvas"></div>
+  <div class="g-loading" id="gLoading"><div class="g-spin"></div><span>BUILDING CIRCUIT…</span></div>
+  <div class="g-hud" id="gHud">
+    <div class="g-top">
+      <div class="g-box"><small>LAP</small><b id="gLap">1/3</b></div>
+      <div class="g-box wide"><small>TIME</small><b id="gTime">0:00.000</b></div>
+      <div class="g-box"><small>LAST</small><b id="gLast">—</b></div>
+      <div class="g-box"><small>BEST</small><b id="gBest">—</b></div>
+    </div>
+    <div class="g-map-wrap"><canvas id="gMap" width="220" height="220"></canvas><div class="g-trackname" id="gTrackName"></div></div>
+    <div class="g-lights" id="gLights"><div class="light-col"><i></i><i></i></div><div class="light-col"><i></i><i></i></div><div class="light-col"><i></i><i></i></div><div class="light-col"><i></i><i></i></div><div class="light-col"><i></i><i></i></div></div>
+    <div class="g-msg" id="gMsg"></div>
+    <div class="g-dash">
+      <div class="g-leds" id="gLeds"></div>
+      <div class="g-dash-row">
+        <div class="g-pedal"><i id="gBrk"></i><small>BRK</small></div>
+        <div class="g-speed"><b id="gSpeed">0</b><small>KM/H</small></div>
+        <div class="g-gear" id="gGear">N</div>
+        <div class="g-pedal thr"><i id="gThr"></i><small>THR</small></div>
+      </div>
+      <div class="g-ers"><small>ERS</small><div class="g-ers-bar"><i id="gErs"></i></div><span id="gAero" class="g-aero">CORNER MODE</span></div>
+    </div>
+    <div class="g-btns"><button id="gSound">🔊 <span>Sound</span></button><button id="gCam">🎥 <span>Camera</span></button><button id="gPauseBtn">❚❚ <span>Pause</span></button></div>
+  </div>
+  <div class="g-touch" id="gTouch">
+    <div><button data-k="left">◀</button><button data-k="right">▶</button></div>
+    <div><button data-k="boost" class="tb-boost">⚡</button><button data-k="down" class="tb-brake">BRAKE</button><button data-k="up" class="tb-gas">GAS</button></div>
+  </div>
+  <div class="g-panel" id="gPanel"></div>
+</div>
+
+<footer>
+  <div class="ft-chequer"></div>
+  <div class="ft-inner">
+    <div class="logo">PIT<span>WALL</span></div>
+    <p>An unofficial fan-made learning project. Not affiliated with Formula 1, the FIA or any team. Team names are used for identification only. Figures reflect the 2026 regulations and results up to the end of the 2025 season.</p>
+    <p class="ft-credits">Driving-game audio: recordings by <a href="https://commons.wikimedia.org/wiki/User:Edvvc" target="_blank" rel="noopener">Edvvc (Ed Pond)</a> on Wikimedia Commons: <a href="https://commons.wikimedia.org/wiki/File:Red_Bull-Cosworth_RB1_(2005).ogg" target="_blank" rel="noopener">Red Bull RB1</a>, <a href="https://commons.wikimedia.org/wiki/File:Williams-Cosworth_FW32_(2010).ogg" target="_blank" rel="noopener">Williams FW32</a>, <a href="https://commons.wikimedia.org/wiki/File:Red-Bull-Cosworth-STR1-2006-David-Coulthard.ogg" target="_blank" rel="noopener">Toro Rosso STR1</a>, <a href="https://commons.wikimedia.org/wiki/File:F1-start-echoing-in-the-grounds-of-Goodwood-House.ogg" target="_blank" rel="noopener">Goodwood start</a>. Licensed <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a>, converted to MP3, then cut into loops and pitch-shifted in the browser.</p>
+    <p class="ft-credits">Driving-game car: <a href="https://sketchfab.com/3d-models/f1-2022-free-013c9e89d2244e37924031dfe4ccf4c3" target="_blank" rel="noopener">"F1 2022 {FREE!!}"</a> by <a href="https://sketchfab.com/3dblender_1" target="_blank" rel="noopener">3dblender_1</a> on Sketchfab, licensed <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Repainted in team colours, with the rear-wing flap split off and a driver helmet added.</p>
+    <a href="index.html" class="btn btn-ghost">← Back to PITWALL</a>
+  </div>
+</footer>
+
+<!-- ================= SHARED CAR SVG ================= -->
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <linearGradient id="shadeGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity=".35"/>
+      <stop offset="0.45" stop-color="#fff" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000" stop-opacity=".55"/>
+    </linearGradient>
+    <linearGradient id="carbon" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a2a30"/><stop offset="1" stop-color="#0c0c10"/>
+    </linearGradient>
+    <radialGradient id="tyreGrad"><stop offset="0.6" stop-color="#1d1d22"/><stop offset="1" stop-color="#050507"/></radialGradient>
+    <g id="wheel">
+      <circle r="66" fill="url(#tyreGrad)"/>
+      <circle r="60" fill="none" stroke="var(--tyre, #FF2D2D)" stroke-width="3" opacity=".9"/>
+      <circle r="40" fill="#15151a" stroke="#333" stroke-width="2"/>
+      <g class="spokes" stroke="#4a4a52" stroke-width="5">
+        <line x1="-36" y1="0" x2="36" y2="0"/><line x1="0" y1="-36" x2="0" y2="36"/>
+        <line x1="-25" y1="-25" x2="25" y2="25"/><line x1="-25" y1="25" x2="25" y2="-25"/>
+      </g>
+      <circle r="9" fill="#bbb"/>
+    </g>
+    <g id="carSide">
+      <ellipse cx="500" cy="282" rx="470" ry="12" fill="#000" opacity=".45"/>
+      <!-- floor / plank -->
+      <path d="M150,252 L860,252 L880,240 L860,236 L140,240 Z" fill="url(#carbon)"/>
+      <!-- rear wing endplate + elements -->
+      <g class="rear-wing">
+        <path d="M880,85 L960,80 L962,232 L888,236 Z" fill="url(#carbon)"/>
+        <path class="rw-main" d="M868,102 L968,94 L968,116 L868,124 Z" fill="var(--car, #e10600)"/>
+        <path class="rw-flap" d="M872,78 L966,72 L966,90 L872,96 Z" fill="var(--car-2, #fff)"/>
+        <rect x="910" y="122" width="10" height="70" fill="#111"/>
+      </g>
+      <!-- main body -->
+      <path d="M60,236 L120,226 Q220,212 320,198 L405,180 Q430,150 470,140 L520,137 Q540,100 585,96 L622,98 Q650,112 690,150 L830,176 Q858,190 864,214 L866,240 L100,246 Z" fill="var(--car, #e10600)"/>
+      <path d="M60,236 L120,226 Q220,212 320,198 L405,180 Q430,150 470,140 L520,137 Q540,100 585,96 L622,98 Q650,112 690,150 L830,176 Q858,190 864,214 L866,240 L100,246 Z" fill="url(#shadeGrad)"/>
+      <!-- engine cover fin -->
+      <path d="M622,98 L760,160 L700,160 L640,120 Z" fill="var(--car-lo,#7a0300)" opacity=".6"/>
+      <!-- sidepod -->
+      <path d="M470,190 Q520,168 600,170 L780,190 L800,228 L470,232 Q455,210 470,190 Z" fill="var(--car-lo,#7a0300)" opacity=".55"/>
+      <path d="M478,196 Q520,180 560,182 L560,206 L480,212 Z" fill="#0a0a0d"/>
+      <!-- airbox -->
+      <path d="M560,108 Q575,92 600,96 L604,120 L566,124 Z" fill="#0a0a0d"/>
+      <!-- cockpit + driver -->
+      <path d="M440,162 Q470,138 520,140 L545,166 Z" fill="#0b0b0e"/>
+      <circle cx="488" cy="146" r="17" fill="var(--helmet,#ffd400)"/>
+      <path d="M476,143 L503,141 L503,150 L476,151 Z" fill="#111"/>
+      <!-- halo -->
+      <path d="M418,168 Q440,120 520,118 Q548,118 556,150" fill="none" stroke="#141418" stroke-width="7" stroke-linecap="round"/>
+      <!-- nose number stripe -->
+      <path d="M140,224 L330,198 L334,206 L146,232 Z" fill="var(--car-2,#fff)" opacity=".9"/>
+      <!-- front wing -->
+      <g class="front-wing">
+        <path d="M8,258 L178,258 L182,246 L20,248 Z" fill="url(#carbon)"/>
+        <path class="fw-flap" d="M14,246 L170,240 L174,232 L22,238 Z" fill="var(--car-2,#fff)"/>
+        <path d="M6,214 L30,212 L32,262 L4,262 Z" fill="url(#carbon)"/>
+      </g>
+      <!-- mirrors -->
+      <path d="M408,170 L392,154 L376,156 L372,166 Z" fill="#111"/>
+      <!-- wheels -->
+      <g transform="translate(205,214)"><use href="#wheel" class="wheel-spin"/></g>
+      <g transform="translate(785,214)"><use href="#wheel" class="wheel-spin"/></g>
+      <!-- brake glow -->
+      <circle cx="785" cy="214" r="30" class="brake-glow"/>
+      <circle cx="205" cy="214" r="30" class="brake-glow"/>
+    </g>
+  </defs>
+</svg>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+<script src="js/data.js?v=11"></script>
+<script src="js/drive-page.js?v=11"></script>
+<script src="js/world.js?v=12"></script>
+<script src="js/drive.js?v=12"></script>
+</body>
+</html>

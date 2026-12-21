@@ -745,3 +745,25 @@ body.in-game, body.in-game .game button { cursor: default; }
 }
 .ft-credits { font-size: 12px !important; opacity: .8; }
 .ft-credits a { color: #ccc; text-decoration: underline; }
+
+/* ---------- DRIVE: launch card on the main page ---------- */
+.drive-launch { display: grid; grid-template-columns: 1.1fr 1fr; border-radius: 24px; overflow: hidden; text-decoration: none; color: inherit; background: linear-gradient(135deg, #1a0a0c, #101018 60%); border: 1px solid rgba(225,6,0,.35); box-shadow: 0 30px 80px -30px rgba(225,6,0,.45); transition: border-color .4s, box-shadow .4s; }
+.drive-launch:hover { border-color: rgba(225,6,0,.8); box-shadow: 0 40px 100px -30px rgba(225,6,0,.7); }
+.dl-media { position: relative; min-height: 300px; overflow: hidden; background: radial-gradient(ellipse at 50% 80%, rgba(225,6,0,.25), transparent 65%), #0a0a10; }
+.dl-lines { position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 60px, rgba(255,255,255,.07) 60px 62px); animation: dlLines .5s linear infinite; -webkit-mask: linear-gradient(transparent 55%, #000 75%, transparent 95%); mask: linear-gradient(transparent 55%, #000 75%, transparent 95%); }
+@keyframes dlLines { to { background-position: -62px 0; } }
+.dl-car { position: absolute; left: 6%; bottom: 18%; width: 88%; z-index: 1; --car: #e10600; --car-hi: #ff5a50; --car-lo: #5c0300; --car-2: #fff; animation: dlBob .35s ease-in-out infinite alternate; }
+@keyframes dlBob { to { transform: translateY(2px); } }
+.dl-text { padding: 44px 40px; display: flex; flex-direction: column; gap: 14px; justify-content: center; }
+.dl-text small { font-family: var(--display); letter-spacing: .25em; color: #e10600; font-size: 12px; }
+.dl-text h3 { font-family: var(--display); font-size: clamp(22px, 2.4vw, 34px); font-style: italic; text-transform: uppercase; }
+.dl-text ul { list-style: none; display: grid; gap: 8px; color: var(--mute); padding: 0; margin: 0; }
+.dl-text li::before { content: '\25B8  '; color: #e10600; }
+.dl-text .btn { align-self: flex-start; margin-top: 8px; }
+@media (max-width: 760px) { .drive-launch { grid-template-columns: 1fr; } .dl-media { min-height: 190px; } .dl-text { padding: 28px 22px; } }
+
+/* ---------- DRIVE: standalone page ---------- */
+.page-drive .drive-page { padding-top: 120px; min-height: 100vh; }
+.dp-back { display: inline-block; margin-bottom: 14px; color: var(--mute); text-decoration: none; font-size: 14px; letter-spacing: .05em; }
+.dp-back:hover { color: #fff; }
+.page-drive .nav-links a.active { color: #fff; }
