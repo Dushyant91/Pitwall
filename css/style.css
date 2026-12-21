@@ -29,17 +29,7 @@ button { font-family: inherit; color: inherit; background: none; border: 0; }
 em { font-style: normal; color: var(--red); }
 ::selection { background: var(--red); color: #fff; }
 
-/* ---------- LEVEL VISIBILITY ---------- */
-.lvl { display: none !important; }
-body.lvl-2 .lvl-2, body.lvl-3 .lvl-2, body.lvl-3 .lvl-3 { display: block !important; }
-body.lvl-2 .info-card.lvl-2, body.lvl-3 .info-card.lvl-2, body.lvl-3 .info-card.lvl-3 { display: block !important; }
-.lvl { animation: lvlIn .6s var(--ease); }
 @keyframes lvlIn { from { opacity: 0; transform: translateY(10px); filter: blur(4px);} }
-.lvl::before {
-  content: attr(data-tag); display: none;
-}
-p.lvl-2, p.lvl-3 { border-left: 3px solid var(--cyan); padding-left: 12px; }
-p.lvl-3 { border-color: #b46bff; }
 
 /* ---------- LOADER ---------- */
 #loader {
@@ -120,13 +110,6 @@ p.lvl-3 { border-color: #b46bff; }
 .nav-links a::after { content: ''; position: absolute; left: 12px; right: 12px; bottom: 2px; height: 2px; background: var(--red); transform: scaleX(0); transition: transform .35s var(--ease); }
 .nav-links a:hover, .nav-links a.active { color: #fff; }
 .nav-links a:hover::after, .nav-links a.active::after { transform: scaleX(1); }
-.level-switch { position: relative; display: flex; align-items: center; background: #15151e; border: 1px solid var(--line); border-radius: 40px; padding: 4px; }
-.ls-label { font-size: 10px; letter-spacing: .2em; color: var(--mute); padding: 0 8px 0 10px; font-family: var(--display); }
-.level-switch button { position: relative; z-index: 1; font-size: 12px; font-weight: 700; padding: 6px 12px; border-radius: 30px; color: var(--mute); transition: color .3s; }
-.level-switch button.active { color: #fff; }
-.ls-pill { position: absolute; top: 4px; bottom: 4px; border-radius: 30px; background: var(--red); transition: left .45s var(--ease), width .45s var(--ease), background .45s; box-shadow: 0 0 16px rgba(225,6,0,.6); }
-body.lvl-2 .ls-pill { background: #0090c8; box-shadow: 0 0 16px rgba(0,224,255,.5); }
-body.lvl-3 .ls-pill { background: #7d3cff; box-shadow: 0 0 16px rgba(125,60,255,.6); }
 .sound-btn { font-size: 18px; width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); background: #15151e; }
 .burger { display: none; flex-direction: column; gap: 5px; padding: 8px; }
 .burger i { width: 24px; height: 2px; background: #fff; transition: .3s; }
@@ -551,15 +534,12 @@ footer { position: relative; padding: 0 6vw 60px; }
   .nav-links { display: none; position: fixed; top: 64px; left: 0; right: 0; flex-direction: column; background: rgba(7,7,11,.97); padding: 20px; border-bottom: 1px solid var(--line); }
   .nav-links.open { display: flex; }
   .burger { display: flex; }
-  .level-switch { margin-left: auto; }
   .anatomy, .pu, .weekend, .tyre-lab, .strat, .track-explorer { grid-template-columns: 1fr; }
   .track-list { flex-direction: row; overflow-x: auto; max-height: none; padding-bottom: 8px; }
   .tl-btn { flex-shrink: 0; }
 }
 @media (max-width: 640px) {
   body { font-size: 16px; }
-  .ls-label { display: none; }
-  .level-switch button { padding: 6px 8px; font-size: 11px; }
   .sound-btn { display: none; }
   .logo { font-size: 16px; }
   .spec-strip { grid-template-columns: 1fr 1fr; }
@@ -767,3 +747,11 @@ body.in-game, body.in-game .game button { cursor: default; }
 .dp-back { display: inline-block; margin-bottom: 14px; color: var(--mute); text-decoration: none; font-size: 14px; letter-spacing: .05em; }
 .dp-back:hover { color: #fff; }
 .page-drive .nav-links a.active { color: #fff; }
+
+/* ---------- separate Drive button in the nav ---------- */
+.nav-drive-btn { margin-left: 14px; padding: 9px 18px; border-radius: 40px; background: #e10600; color: #fff; font-family: var(--display); font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; text-decoration: none; white-space: nowrap; box-shadow: 0 0 18px rgba(225,6,0,.5); transition: transform .25s, box-shadow .25s; }
+.nav-drive-btn:hover { transform: translateY(-1px); box-shadow: 0 0 28px rgba(225,6,0,.8); }
+.nav-drive-btn.active { background: #fff; color: #e10600; box-shadow: 0 0 18px rgba(255,255,255,.35); }
+.sec-kicker { display: block; font-family: var(--display); font-size: 12px; letter-spacing: .3em; color: #e10600; margin-bottom: 10px; }
+.drive-cta { border-top: 1px solid var(--line); }
+@media (max-width: 760px) { .nav-drive-btn { margin-left: auto; padding: 8px 14px; font-size: 11px; } }

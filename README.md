@@ -6,10 +6,10 @@ plus a 3D driving game on its own page (`drive.html`).
 Serve the folder locally (the driving game needs a web server, not `file://`):
 
 ```
-python -m http.server 5173
+python serve.py
 ```
 
-To play on a phone on the same Wi-Fi: `python -m http.server 8080 --bind 0.0.0.0`, then open
+`serve.py` runs on port 8080 and tells the browser not to cache old files. To play on a phone on the same Wi-Fi, open
 `http://<your-PC-IP>:8080` on the phone. Touch controls appear automatically.
 
 ## Files

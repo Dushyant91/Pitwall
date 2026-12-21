@@ -8,7 +8,6 @@ const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const isFine = matchMedia('(pointer: fine)').matches;
-let LEVEL = +(localStorage.getItem('pw-level') || 1);
 /* flag emoji -> country-code badge (Windows can't render flag emoji) */
 const cc = f => `<span class="cc">${[...f].map(c => String.fromCharCode(c.codePointAt(0) - 0x1F1E6 + 65)).join('')}</span>`;
 
@@ -321,28 +320,6 @@ function startCounters(root) {
   });
 }
 
-/* =========================================================
-   LEVEL SWITCH
-   ========================================================= */
-const lsBtns = $$('.level-switch button'), pill = $('.ls-pill');
-function setLevel(l) {
-  LEVEL = l;
-  localStorage.setItem('pw-level', l);
-  document.body.classList.remove('lvl-1', 'lvl-2', 'lvl-3');
-  document.body.classList.add('lvl-' + l);
-  lsBtns.forEach(b => b.classList.toggle('active', +b.dataset.lvl === l));
-  movePill();
-  renderGlossary();
-  if (currentPart) showPart(currentPart, true);
-}
-function movePill() {
-  const a = lsBtns.find(b => b.classList.contains('active'));
-  if (!a) return;
-  pill.style.left = a.offsetLeft + 'px';
-  pill.style.width = a.offsetWidth + 'px';
-}
-lsBtns.forEach(b => b.addEventListener('click', () => setLevel(+b.dataset.lvl)));
-addEventListener('resize', movePill);
 
 /* =========================================================
    BASICS: WEEKEND, POINTS, FLAGS
@@ -396,7 +373,7 @@ function showPart(id, silent) {
     <div class="pp-tag">COMPONENT ${String(i + 1).padStart(2, '0')} / ${String(ANATOMY.length).padStart(2, '0')}</div>
     <h3>${p.name}</h3>
     <p>${p.basic}</p>
-    ${LEVEL >= 2 ? `<div class="pp-adv"><b>${LEVEL === 3 ? 'ENGINEER DEEP-DIVE' : 'GO DEEPER'}</b>${p.adv}</div>` : `<div class="pp-lock">🔒 Switch to <b>Fan</b> or <b>Engineer</b> level for the technical deep-dive.</div>`}
+    <div class="pp-adv"><b>GO DEEPER</b>${p.adv}</div>
     <div class="pp-nav"><button data-d="-1">← Prev</button><button data-d="1">Next →</button></div>
   </div>`;
   $$('.pp-nav button', panel).forEach(b => b.addEventListener('click', () => {
@@ -855,12 +832,10 @@ $('#legends').innerHTML = LEGENDS.map(l => `<div class="legend reveal"><div clas
 const glInput = $('#glSearch');
 function renderGlossary() {
   const q = glInput.value.trim().toLowerCase();
-  const items = GLOSSARY.filter(([t, d, l]) => l <= LEVEL && (!q || t.toLowerCase().includes(q) || d.toLowerCase().includes(q)));
+  const items = GLOSSARY.filter(([t, d]) => (!q || t.toLowerCase().includes(q) || d.toLowerCase().includes(q)));
   const hl = s => q ? s.replace(new RegExp(`(${q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi'), '<mark>$1</mark>') : s;
-  const tag = ['', 'ROOKIE', 'FAN', 'ENGINEER'];
-  $('#glossaryList').innerHTML = items.map(([t, d, l], i) => `<div class="gl-item" style="animation-delay:${Math.min(i, 12) * 30}ms"><h4><span>${hl(t)}</span><i class="l${l}">${tag[l]}</i></h4><p>${hl(d)}</p></div>`).join('') || '<p class="note">No terms found. Try another word or raise the level.</p>';
-  const hidden = GLOSSARY.filter(g => g[2] > LEVEL).length;
-  $('#glCount').textContent = `${items.length} terms${hidden ? ` · ${hidden} locked` : ''}`;
+  $('#glossaryList').innerHTML = items.map(([t, d], i) => `<div class="gl-item" style="animation-delay:${Math.min(i, 12) * 30}ms"><h4><span>${hl(t)}</span></h4><p>${hl(d)}</p></div>`).join('') || '<p class="note">No terms found. Try another word.</p>';
+  $('#glCount').textContent = `${items.length} terms`;
 }
 glInput.addEventListener('input', renderGlossary);
 
@@ -870,7 +845,7 @@ glInput.addEventListener('input', renderGlossary);
 (function quiz() {
   const box = $('#quizBox');
   let qs, i, score;
-  const tag = ['', 'ROOKIE', 'FAN', 'ENGINEER'];
+  const tag = ['', 'EASY', 'MEDIUM', 'HARD'];
   function startQuiz() {
     qs = [...QUIZ].sort((a, b) => a.lvl - b.lvl || Math.random() - .5);
     i = 0; score = 0; render();
@@ -918,9 +893,8 @@ glInput.addEventListener('input', renderGlossary);
 /* =========================================================
    INIT
    ========================================================= */
-setLevel(LEVEL);
+renderGlossary();
 bindTilt();
 observeReveals();
 runLoader();
-document.fonts && document.fonts.ready.then(movePill);
 })();

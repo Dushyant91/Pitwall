@@ -7,9 +7,9 @@
 <meta name="description" content="An interactive, animated guide to Formula 1: cars, teams, tracks, rules, strategy and history.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Titillium+Web:wght@300;400;600;700;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=10">
+<link rel="stylesheet" href="css/style.css?v=11">
 </head>
-<body class="loading lvl-1">
+<body class="loading">
 
 <!-- ================= LOADER: LIGHTS OUT ================= -->
 <div id="loader">
@@ -54,17 +54,10 @@
     <li><a href="#teams">Teams</a></li>
     <li><a href="#tracks">Tracks</a></li>
     <li><a href="#strategy">Strategy</a></li>
-    <li><a href="drive.html" class="nav-drive">Drive</a></li>
     <li><a href="#history">History</a></li>
     <li><a href="#quiz">Quiz</a></li>
   </ul>
-  <div class="level-switch" title="Choose how deep you want to go">
-    <span class="ls-label">LEVEL</span>
-    <button data-lvl="1" class="active">Rookie</button>
-    <button data-lvl="2">Fan</button>
-    <button data-lvl="3">Engineer</button>
-    <i class="ls-pill"></i>
-  </div>
+  <a href="drive.html" class="nav-drive-btn">🏎 Drive</a>
   <button id="soundBtn" class="sound-btn" title="Engine sound">🔇</button>
   <button class="burger" id="burger"><i></i><i></i><i></i></button>
 </nav>
@@ -121,7 +114,7 @@
       <div class="ic-icon">🛠️</div>
       <h3>Teams build their own cars</h3>
       <p>Unlike most racing series, every team designs and builds its own chassis. The car matters as much as the driver.</p>
-      <p class="lvl lvl-2">Teams can buy a power unit and some parts, such as the gearbox, from other manufacturers, but the aerodynamics must be their own.</p>
+      <p>Teams can buy a power unit and some parts, such as the gearbox, from other manufacturers, but the aerodynamics must be their own.</p>
     </div>
     <div class="info-card reveal tilt">
       <div class="ic-icon">🌍</div>
@@ -140,8 +133,8 @@
   <!-- points -->
   <div class="sub-head reveal"><h3>How points work</h3><p>The top 10 finishers score. Hover over the bars.</p></div>
   <div class="points reveal" id="points"></div>
-  <p class="note lvl lvl-2 reveal">Sprint races (6 weekends a year) pay 8-7-6-5-4-3-2-1 to the top 8. The bonus point for the fastest lap was scrapped from 2025.</p>
-  <p class="note lvl lvl-3 reveal">Tie-break: if drivers finish level on points, the one with more wins ranks higher, then more 2nd places, and so on.</p>
+  <p class="note reveal">Sprint races (6 weekends a year) pay 8-7-6-5-4-3-2-1 to the top 8. The bonus point for the fastest lap was scrapped from 2025.</p>
+  <p class="note reveal">Tie-break: if drivers finish level on points, the one with more wins ranks higher, then more 2nd places, and so on.</p>
 
   <!-- flags -->
   <div class="sub-head reveal"><h3>Flags: the language of the track</h3><p>Marshals talk to drivers with flags. Tap one to learn what it means.</p></div>
@@ -175,7 +168,7 @@
       <div class="pp-empty">
         <div class="pp-pulse"></div>
         <h3>Select a component</h3>
-        <p>Click any glowing point on the car. Switch the level to <b>Engineer</b> for deeper detail.</p>
+        <p>Click any glowing point on the car. Each part has a short explanation and a deeper technical one.</p>
       </div>
     </div>
   </div>
@@ -214,7 +207,7 @@
       <button class="hold-btn brake" id="btnBrake">HOLD · BRAKE</button>
       <div class="battery"><div class="bat-fill" id="batFill"></div><span id="batTxt">50%</span></div>
       <p class="small">The battery drains as the electric motor helps accelerate and refills under braking. Managing it is a big part of 2026 racing.</p>
-      <p class="small lvl lvl-3">Engineer note: the MGU-K can harvest up to 8.5 MJ per lap. As speed rises, electrical deployment tapers off, so drivers and engineers decide where on the lap to spend energy for the best lap time or an overtake.</p>
+      <p class="small">The MGU-K can harvest up to 8.5 MJ per lap. As speed rises, electrical deployment tapers off, so drivers and engineers decide where on the lap to spend energy for the best lap time or an overtake.</p>
     </div>
   </div>
 </section>
@@ -244,7 +237,7 @@
         <label>DURABILITY <div class="tb"><i id="tbDur"></i></div></label>
         <label>WARM-UP <div class="tb"><i id="tbWarm"></i></div></label>
       </div>
-      <p class="small lvl lvl-2">Pirelli brings three dry compounds to each race, chosen from a wider range (C1 is the hardest, higher numbers are softer). They are always labelled Soft, Medium and Hard on the weekend.</p>
+      <p class="small">Pirelli brings three dry compounds to each race, chosen from a wider range (C1 is the hardest, higher numbers are softer). They are always labelled Soft, Medium and Hard on the weekend.</p>
     </div>
   </div>
 </section>
@@ -294,7 +287,7 @@
         <div><small>TYPE</small><b id="tvType"></b></div>
       </div>
       <p class="tv-fact" id="tvFact"></p>
-      <p class="tv-rec lvl lvl-2"><small>LAP RECORD</small> <b id="tvRec"></b></p>
+      <p class="tv-rec"><small>LAP RECORD</small> <b id="tvRec"></b></p>
       <button class="btn btn-red tv-drive" id="tvDrive">🏎 Drive this track</button>
     </div>
   </div>
@@ -326,17 +319,65 @@
   <div class="cards-3 strat-tips">
     <div class="info-card reveal"><h3>The rule</h3><p>In a dry race you must use at least <b>two different compounds</b>. That forces at least one pit stop.</p></div>
     <div class="info-card reveal"><h3>The trade-off</h3><p>A pit stop costs about 20–25 s. New tyres are faster, but is the gain worth the time lost?</p></div>
-    <div class="info-card reveal lvl lvl-2"><h3>Fuel effect</h3><p>Cars start heavy with fuel and get lighter, gaining about 0.05 s per lap. Lap times fall even as the tyres wear.</p></div>
+    <div class="info-card reveal"><h3>Fuel effect</h3><p>Cars start heavy with fuel and get lighter, gaining about 0.05 s per lap. Lap times fall even as the tyres wear.</p></div>
   </div>
 </section>
 
 <!-- ================= REACTION GAME ================= -->
-<!-- ================= DRIVE (opens drive.html) ================= -->
-<section id="drive" class="section">
+<section id="reaction" class="section">
   <div class="sec-head reveal">
     <span class="sec-num">07</span>
+    <h2>Are you <em>F1 fast?</em></h2>
+    <p>F1 drivers react to the start lights in about 0.2 seconds. Click or press Space when the lights go out. Jump the start and you're penalised.</p>
+  </div>
+  <div class="react reveal" id="react">
+    <div class="gantry big" id="reactGantry">
+      <div class="light-col"><i></i><i></i></div><div class="light-col"><i></i><i></i></div><div class="light-col"><i></i><i></i></div><div class="light-col"><i></i><i></i></div><div class="light-col"><i></i><i></i></div>
+    </div>
+    <div class="react-msg" id="reactMsg">CLICK HERE TO START</div>
+    <div class="react-scores"><span>LAST <b id="rLast">—</b></span><span>BEST <b id="rBest">—</b></span><span>F1 AVG <b>0.200</b></span></div>
+  </div>
+</section>
+
+<!-- ================= HISTORY ================= -->
+<section id="history" class="section dark">
+  <div class="sec-head reveal">
+    <span class="sec-num">08</span>
+    <h2>75+ years of <em>legend</em></h2>
+    <p>Drag or scroll sideways through history.</p>
+  </div>
+  <div class="timeline" id="timeline"><div class="tl-track" id="tlTrack"></div></div>
+  <div class="sub-head reveal"><h3>The champions' club</h3><p>The most decorated drivers ever.</p></div>
+  <div class="legends" id="legends"></div>
+</section>
+
+<!-- ================= GLOSSARY ================= -->
+<section id="glossary" class="section">
+  <div class="sec-head reveal">
+    <span class="sec-num">09</span>
+    <h2>Speak <em>paddock</em></h2>
+    <p>Every term you'll hear on the broadcast, from the basics to the technical ones.</p>
+  </div>
+  <div class="gl-search reveal"><input type="text" id="glSearch" placeholder="Search: undercut, porpoising, apex…"><span id="glCount"></span></div>
+  <div class="glossary" id="glossaryList"></div>
+</section>
+
+<!-- ================= QUIZ ================= -->
+<section id="quiz" class="section dark">
+  <div class="sec-head reveal">
+    <span class="sec-num">10</span>
+    <h2>Chequered flag <em>quiz</em></h2>
+    <p>Test what you've learned, from easy questions to hard ones.</p>
+  </div>
+  <div class="quiz reveal" id="quizBox"></div>
+</section>
+
+<!-- ================= DRIVE (opens drive.html) ================= -->
+<section id="drive" class="section drive-cta">
+  <div class="sec-head reveal">
+    <span class="sec-kicker">FINISHED LEARNING?</span>
     <h2>Take the <em>wheel</em></h2>
-    <p>Now put it all together. Pick a circuit and a car, wait for the lights, and set a lap time in a full 3D simulator with real engine sounds.</p>
+    <p>Put it all into practice. Pick a circuit and a car, wait for the lights, and set a lap time in a full 3D simulator with real engine sounds.</p>
   </div>
   <a href="drive.html" class="drive-launch reveal magnetic">
     <div class="dl-media">
@@ -354,55 +395,6 @@
       <span class="btn btn-red">Open the simulator <span>→</span></span>
     </div>
   </a>
-</section>
-
-
-<section id="reaction" class="section">
-  <div class="sec-head reveal">
-    <span class="sec-num">08</span>
-    <h2>Are you <em>F1 fast?</em></h2>
-    <p>F1 drivers react to the start lights in about 0.2 seconds. Click or press Space when the lights go out. Jump the start and you're penalised.</p>
-  </div>
-  <div class="react reveal" id="react">
-    <div class="gantry big" id="reactGantry">
-      <div class="light-col"><i></i><i></i></div><div class="light-col"><i></i><i></i></div><div class="light-col"><i></i><i></i></div><div class="light-col"><i></i><i></i></div><div class="light-col"><i></i><i></i></div>
-    </div>
-    <div class="react-msg" id="reactMsg">CLICK HERE TO START</div>
-    <div class="react-scores"><span>LAST <b id="rLast">—</b></span><span>BEST <b id="rBest">—</b></span><span>F1 AVG <b>0.200</b></span></div>
-  </div>
-</section>
-
-<!-- ================= HISTORY ================= -->
-<section id="history" class="section dark">
-  <div class="sec-head reveal">
-    <span class="sec-num">09</span>
-    <h2>75+ years of <em>legend</em></h2>
-    <p>Drag or scroll sideways through history.</p>
-  </div>
-  <div class="timeline" id="timeline"><div class="tl-track" id="tlTrack"></div></div>
-  <div class="sub-head reveal"><h3>The champions' club</h3><p>The most decorated drivers ever.</p></div>
-  <div class="legends" id="legends"></div>
-</section>
-
-<!-- ================= GLOSSARY ================= -->
-<section id="glossary" class="section">
-  <div class="sec-head reveal">
-    <span class="sec-num">10</span>
-    <h2>Speak <em>paddock</em></h2>
-    <p>Every term you'll hear on the broadcast. The level switch controls how many appear.</p>
-  </div>
-  <div class="gl-search reveal"><input type="text" id="glSearch" placeholder="Search: undercut, porpoising, apex…"><span id="glCount"></span></div>
-  <div class="glossary" id="glossaryList"></div>
-</section>
-
-<!-- ================= QUIZ ================= -->
-<section id="quiz" class="section dark">
-  <div class="sec-head reveal">
-    <span class="sec-num">11</span>
-    <h2>Chequered flag <em>quiz</em></h2>
-    <p>Test what you've learned, from Rookie to Engineer.</p>
-  </div>
-  <div class="quiz reveal" id="quizBox"></div>
 </section>
 </main>
 
@@ -486,7 +478,7 @@
   </defs>
 </svg>
 
-<script src="js/data.js?v=10"></script>
-<script src="js/main.js?v=10"></script>
+<script src="js/data.js?v=11"></script>
+<script src="js/main.js?v=11"></script>
 </body>
 </html>
