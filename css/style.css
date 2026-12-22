@@ -609,6 +609,8 @@ footer { position: relative; padding: 0 6vw 60px; }
 .ds-seg button.active { background: var(--red); border-color: var(--red); box-shadow: 0 0 16px -4px var(--red); }
 .ds-mode-note { font-size: 13px; color: var(--mute); margin-top: 14px; }
 .ds-mode-note b { color: #fff; }
+.ds-app-tip { font-size: 13px; line-height: 1.5; color: var(--mute); margin: 12px 0; }
+.ds-app-tip b { color: #fff; }
 .ds-preview { --tc: #e10600; position: sticky; top: 90px; overflow: hidden; background: radial-gradient(circle at 70% 0, color-mix(in srgb, var(--tc) 35%, transparent), transparent 60%), var(--panel); transition: background .5s; }
 .dsp-track { width: 62%; margin: 0 auto; }
 .dsp-track svg { width: 100%; overflow: visible; }
