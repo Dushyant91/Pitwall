@@ -7,7 +7,7 @@
 <meta name="description" content="Drive a 3D Formula 1 car around 24 circuits: pick a track and team, wait for the lights and set a lap time.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Titillium+Web:wght@300;400;600;700;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=11">
+<link rel="stylesheet" href="css/style.css?v=19">
 </head>
 <body class="page-drive">
 
@@ -24,7 +24,9 @@
     <li><a href="index.html#teams">Teams</a></li>
     <li><a href="index.html#tracks">Tracks</a></li>
     <li><a href="index.html#strategy">Strategy</a></li>
+    <li><a href="index.html#reaction">Reaction</a></li>
     <li><a href="index.html#history">History</a></li>
+    <li><a href="index.html#glossary">Glossary</a></li>
     <li><a href="index.html#quiz">Quiz</a></li>
   </ul>
   <a href="drive.html" class="nav-drive-btn active">🏎 Drive</a>
@@ -52,7 +54,11 @@
       <div class="ds-opts">
         <div><small>LAPS</small><div class="ds-seg" data-opt="laps"><button data-v="1">1</button><button data-v="3">3</button><button data-v="5">5</button></div></div>
         <div><small>DIFFICULTY</small><div class="ds-seg" data-opt="mode"><button data-v="rookie">Rookie</button><button data-v="pro">Pro</button></div></div>
-        <div><small>CAMERA</small><div class="ds-seg" data-opt="cam"><button data-v="0">Chase</button><button data-v="1">T-Cam</button><button data-v="2">Heli</button></div></div>
+        <div><small>CAMERA</small><div class="ds-seg" data-opt="cam"><button data-v="0">Chase</button><button data-v="1">T-Cam</button><button data-v="2">Heli</button><button data-v="3">Cockpit</button></div></div>
+        <div><small>TYRES</small><div class="ds-seg ds-tyres" data-opt="tyre"><button data-v="S" style="--tc:#ff2d2d">Soft</button><button data-v="M" style="--tc:#ffd400">Medium</button><button data-v="H" style="--tc:#f2f2f2">Hard</button><button data-v="I" style="--tc:#2fd35a">Inter</button><button data-v="W" style="--tc:#2f8cff">Wet</button></div></div>
+        <div><small>WEATHER</small><div class="ds-seg" data-opt="weather"><button data-v="dry">☀ Dry</button><button data-v="wet">🌧 Wet</button></div></div>
+        <div><small>DRIVING AIDS</small><div class="ds-seg" data-opt="aids"><button data-v="off">Off</button><button data-v="line">Racing line</button><button data-v="full">Line + brake</button></div></div>
+        <div><small>GHOST OF YOUR BEST LAP</small><div class="ds-seg" data-opt="ghost"><button data-v="1">On</button><button data-v="0">Off</button></div></div>
       </div>
       <p class="ds-mode-note" id="dsModeNote"></p>
     </div>
@@ -64,14 +70,19 @@
         <h3 id="dspTrack"></h3>
         <p id="dspMeta"></p>
         <p class="dsp-best">YOUR BEST <b id="dspBest">—</b></p>
+        <div class="dsp-medals" id="dspMedals" title="Medal targets for a flying lap at this difficulty"></div>
       </div>
       <button class="btn btn-red ds-start magnetic" id="dsStart">Lights out <span>→</span></button>
       <button class="btn btn-ghost ds-demo" id="dsDemo">👀 Watch an AI demo lap</button>
       <div class="ds-keys">
         <span><kbd>↑</kbd><kbd>W</kbd> Throttle</span><span><kbd>↓</kbd><kbd>S</kbd> Brake</span><span><kbd>←</kbd><kbd>→</kbd> Steer</span>
-        <span><kbd>Shift</kbd> Boost</span><span><kbd>C</kbd> Camera</span><span><kbd>R</kbd> Reset</span><span><kbd>Esc</kbd> Pause</span><span><kbd>M</kbd> Sound</span>
+        <span><kbd>Shift</kbd> Boost</span><span><kbd>Q</kbd> ERS mode</span><span><kbd>B</kbd> Box (pit)</span><span><kbd>C</kbd> Camera</span><span><kbd>V</kbd> Mirror</span><span><kbd>R</kbd> Reset</span><span><kbd>Esc</kbd> Pause</span><span><kbd>M</kbd> Sound</span>
       </div>
     </div>
+  </div>
+  <div class="drive-chal reveal">
+    <h4><span>4</span> Challenges <small>Each one goes with a lesson on the learning site.</small></h4>
+    <div class="dc-grid" id="dsChallenges"></div>
   </div>
 </section>
 </main>
@@ -86,10 +97,15 @@
       <div class="g-box wide"><small>TIME</small><b id="gTime">0:00.000</b></div>
       <div class="g-box"><small>LAST</small><b id="gLast">—</b></div>
       <div class="g-box"><small>BEST</small><b id="gBest">—</b></div>
+      <div class="g-sub"><div class="g-delta" id="gDelta"></div><div class="g-target" id="gTarget"></div></div>
     </div>
     <div class="g-map-wrap"><canvas id="gMap" width="220" height="220"></canvas><div class="g-trackname" id="gTrackName"></div></div>
     <div class="g-lights" id="gLights"><div class="light-col"><i></i><i></i></div><div class="light-col"><i></i><i></i></div><div class="light-col"><i></i><i></i></div><div class="light-col"><i></i><i></i></div><div class="light-col"><i></i><i></i></div></div>
     <div class="g-msg" id="gMsg"></div>
+    <div class="g-mirror" id="gMirror"></div>
+    <div class="g-cue" id="gCue">BRAKE</div>
+    <div class="g-chal" id="gChal"></div>
+    <div class="g-coach" id="gCoach"></div>
     <div class="g-dash">
       <div class="g-leds" id="gLeds"></div>
       <div class="g-dash-row">
@@ -98,13 +114,26 @@
         <div class="g-gear" id="gGear">N</div>
         <div class="g-pedal thr"><i id="gThr"></i><small>THR</small></div>
       </div>
-      <div class="g-ers"><small>ERS</small><div class="g-ers-bar"><i id="gErs"></i></div><span id="gAero" class="g-aero">CORNER MODE</span></div>
+      <div class="g-ers"><small>ERS</small><div class="g-ers-bar"><i id="gErs"></i></div><span id="gErsMode" class="g-ersmode">BALANCED</span><span id="gAero" class="g-aero">CORNER MODE</span></div>
+      <div class="g-car-row"><div class="g-tyre" id="gTyre"><i>M</i><span class="g-ttemp">70°</span><span class="g-twear">0%</span></div><span class="g-dmg" id="gDmg"></span><span class="g-box-call" id="gBoxCall"></span></div>
     </div>
-    <div class="g-btns"><button id="gSound">🔊 <span>Sound</span></button><button id="gCam">🎥 <span>Camera</span></button><button id="gPauseBtn">❚❚ <span>Pause</span></button></div>
+    <div class="g-btns"><button id="gSound">🔊 <span>Sound</span></button><button id="gCam">🎥 <span>Camera</span></button><button id="gErsBtn">⚡ <span>ERS mode</span></button><button id="gPauseBtn">❚❚ <span>Pause</span></button></div>
   </div>
   <div class="g-touch" id="gTouch">
     <div><button data-k="left">◀</button><button data-k="right">▶</button></div>
     <div><button data-k="boost" class="tb-boost">⚡</button><button data-k="down" class="tb-brake">BRAKE</button><button data-k="up" class="tb-gas">GAS</button></div>
+  </div>
+  <div class="g-replay" id="gReplay">
+    <span class="gr-tag">● REPLAY</span>
+    <button data-r="start" title="Back to the start">⏮</button><button data-r="play" title="Play / pause">❚❚</button>
+    <button data-r="speed" title="Playback speed">1×</button><button data-r="cam" title="Camera">TV cameras</button>
+    <input type="range" data-r="seek" min="0" max="1000" value="0" aria-label="Replay position">
+    <button data-r="exit">Exit</button>
+  </div>
+  <div class="g-photo" id="gPhoto">
+    <span class="gr-tag">📷 PHOTO MODE</span><small>Drag to orbit · scroll to zoom</small>
+    <label>FOV <input type="range" data-p="fov" min="15" max="90" value="45"></label>
+    <button data-p="hud">Show HUD</button><button data-p="save">Save photo</button><button data-p="exit">Exit</button>
   </div>
   <div class="g-panel" id="gPanel"></div>
 </div>
@@ -191,8 +220,9 @@
 
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
 <script src="js/data.js?v=11"></script>
-<script src="js/drive-page.js?v=11"></script>
-<script src="js/world.js?v=12"></script>
-<script src="js/drive.js?v=12"></script>
+<script src="js/drive-page.js?v=12"></script>
+<script src="js/circuits.js?v=1"></script>
+<script src="js/world.js?v=13"></script>
+<script src="js/drive.js?v=24"></script>
 </body>
 </html>

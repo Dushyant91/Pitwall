@@ -1681,7 +1681,7 @@ function build(G) {
       const pos = [], uv = [];
       for (let i = 0; i < N; i++) {
         if (G.wallGap[si][i] || G.py[i] > .25 || (G.tunnel && G.tunnel[i])) continue;
-        const j = (i + 1) % N, oi = sg * G.wallOffA[i], oj = sg * G.wallOffA[j];
+        const j = (i + 1) % N, oi = sg * (G.wo ? G.wo(i, sg) : G.wallOffA[i]), oj = sg * (G.wo ? G.wo(j, sg) : G.wallOffA[j]);
         const A = [px[i] + nx[i] * oi, 1.15, pz[i] + nz[i] * oi], C = [px[j] + nx[j] * oj, 1.15, pz[j] + nz[j] * oj];
         const top = 4.6;
         pos.push(...A, ...C, A[0], top, A[2], A[0], top, A[2], ...C, C[0], top, C[2]);

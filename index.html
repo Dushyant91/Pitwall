@@ -7,7 +7,7 @@
 <meta name="description" content="An interactive, animated guide to Formula 1: cars, teams, tracks, rules, strategy and history.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Titillium+Web:wght@300;400;600;700;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=11">
+<link rel="stylesheet" href="css/style.css?v=13">
 </head>
 <body class="loading">
 
@@ -54,13 +54,18 @@
     <li><a href="#teams">Teams</a></li>
     <li><a href="#tracks">Tracks</a></li>
     <li><a href="#strategy">Strategy</a></li>
+    <li><a href="#reaction">Reaction</a></li>
     <li><a href="#history">History</a></li>
+    <li><a href="#glossary">Glossary</a></li>
     <li><a href="#quiz">Quiz</a></li>
   </ul>
+  <a href="#quiz" class="rank-chip" id="rankChip" title="Your progress"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15"/><circle cx="18" cy="18" r="15" id="rankRing"/></svg><span id="rankName">Rookie</span></a>
   <a href="drive.html" class="nav-drive-btn">🏎 Drive</a>
   <button id="soundBtn" class="sound-btn" title="Engine sound">🔇</button>
-  <button class="burger" id="burger"><i></i><i></i><i></i></button>
+  <button class="burger" id="burger" aria-label="Menu"><i></i><i></i><i></i></button>
 </nav>
+
+/div>
 
 <main>
 <!-- ================= HERO ================= -->
@@ -74,7 +79,7 @@
     </h1>
     <p class="hero-sub">From <b>"what is a pit stop?"</b> to <b>"how does the MGU-K deploy energy?"</b>: learn the fastest sport on Earth by playing with it.</p>
     <div class="hero-cta">
-      <a href="#basics" class="btn btn-red magnetic">Start Learning <span>→</span></a>
+      <a href="#basics" class="btn btn-red magnetic" id="heroStart">Start Learning <span>→</span></a>
       <button class="btn btn-ghost magnetic" id="revBtn">🔊 Rev the Engine</button>
     </div>
   </div>
@@ -97,7 +102,7 @@
 </div></div>
 
 <!-- ================= BASICS ================= -->
-<section id="basics" class="section">
+<section id="basics" class="section" data-label="Basics">
   <div class="sec-head reveal">
     <span class="sec-num">01</span>
     <h2>What is <em>Formula 1?</em></h2>
@@ -142,7 +147,7 @@
 </section>
 
 <!-- ================= CAR ================= -->
-<section id="car" class="section dark">
+<section id="car" class="section dark" data-label="The Car">
   <div class="sec-head reveal">
     <span class="sec-num">02</span>
     <h2>Anatomy of a <em>rocket</em></h2>
@@ -213,7 +218,7 @@
 </section>
 
 <!-- ================= TYRES ================= -->
-<section id="tyres" class="section">
+<section id="tyres" class="section" data-label="Tyres">
   <div class="sec-head reveal">
     <span class="sec-num">03</span>
     <h2>Rubber <em>makes the race</em></h2>
@@ -243,19 +248,25 @@
 </section>
 
 <!-- ================= TEAMS ================= -->
-<section id="teams" class="section dark">
+<section id="teams" class="section dark" data-label="Teams">
   <div class="sec-head reveal">
     <span class="sec-num">04</span>
     <h2>The <em>2026</em> grid</h2>
-    <p>11 teams, 22 drivers. Click a team to open its garage.</p>
+    <p>11 teams, 22 drivers. Click a team to open its garage, or put two head to head below.</p>
   </div>
   <div class="teams-grid" id="teamsGrid"></div>
+
+  <div class="sub-head reveal"><h3>Head to head</h3><p>Pick two teams to compare them side by side.</p></div>
+  <div class="compare reveal" id="compare">
+    <div class="cmp-pick"><select id="cmpA" aria-label="First team"></select><span class="cmp-vs">VS</span><select id="cmpB" aria-label="Second team"></select></div>
+    <div class="cmp-body" id="cmpBody"></div>
+  </div>
 </section>
 
 <div class="modal" id="teamModal"><div class="modal-bg"></div><div class="modal-card" id="teamModalCard"></div></div>
 
 <!-- ================= TRACKS ================= -->
-<section id="tracks" class="section">
+<section id="tracks" class="section" data-label="Tracks">
   <div class="sec-head reveal">
     <span class="sec-num">05</span>
     <h2>24 battlegrounds, <em>one season</em></h2>
@@ -294,7 +305,7 @@
 </section>
 
 <!-- ================= STRATEGY ================= -->
-<section id="strategy" class="section dark">
+<section id="strategy" class="section dark" data-label="Strategy">
   <div class="sec-head reveal">
     <span class="sec-num">06</span>
     <h2>Become the <em>strategist</em></h2>
@@ -313,7 +324,7 @@
     </div>
     <div class="strat-chart">
       <canvas id="stratCanvas"></canvas>
-      <div class="strat-legend"><span><i style="background:#FF2D2D"></i>Soft</span><span><i style="background:#FFD400"></i>Medium</span><span><i style="background:#F2F2F2"></i>Hard</span><span><i class="pitm"></i>Pit stop (~22 s)</span></div>
+      <div class="strat-legend"><span><i style="background:#FF2D2D"></i>Soft</span><span><i style="background:#FFD400"></i>Medium</span><span><i style="background:#F2F2F2"></i>Hard</span><span><i class="pitm"></i>Pit stop (~22 s)</span><span><i class="ghost"></i>Computer's best</span></div>
     </div>
   </div>
   <div class="cards-3 strat-tips">
@@ -324,7 +335,7 @@
 </section>
 
 <!-- ================= REACTION GAME ================= -->
-<section id="reaction" class="section">
+<section id="reaction" class="section" data-label="Reaction">
   <div class="sec-head reveal">
     <span class="sec-num">07</span>
     <h2>Are you <em>F1 fast?</em></h2>
@@ -340,7 +351,7 @@
 </section>
 
 <!-- ================= HISTORY ================= -->
-<section id="history" class="section dark">
+<section id="history" class="section dark" data-label="History">
   <div class="sec-head reveal">
     <span class="sec-num">08</span>
     <h2>75+ years of <em>legend</em></h2>
@@ -352,7 +363,7 @@
 </section>
 
 <!-- ================= GLOSSARY ================= -->
-<section id="glossary" class="section">
+<section id="glossary" class="section" data-label="Glossary">
   <div class="sec-head reveal">
     <span class="sec-num">09</span>
     <h2>Speak <em>paddock</em></h2>
@@ -363,7 +374,7 @@
 </section>
 
 <!-- ================= QUIZ ================= -->
-<section id="quiz" class="section dark">
+<section id="quiz" class="section dark" data-label="Quiz">
   <div class="sec-head reveal">
     <span class="sec-num">10</span>
     <h2>Chequered flag <em>quiz</em></h2>
@@ -373,7 +384,7 @@
 </section>
 
 <!-- ================= DRIVE (opens drive.html) ================= -->
-<section id="drive" class="section drive-cta">
+<section id="drive" class="section drive-cta" data-label="Drive">
   <div class="sec-head reveal">
     <span class="sec-kicker">FINISHED LEARNING?</span>
     <h2>Take the <em>wheel</em></h2>
@@ -396,6 +407,7 @@
     </div>
   </a>
 </section>
+
 </main>
 
 <footer>
@@ -406,6 +418,7 @@
     <p class="ft-credits">Driving-game audio: recordings by <a href="https://commons.wikimedia.org/wiki/User:Edvvc" target="_blank" rel="noopener">Edvvc (Ed Pond)</a> on Wikimedia Commons: <a href="https://commons.wikimedia.org/wiki/File:Red_Bull-Cosworth_RB1_(2005).ogg" target="_blank" rel="noopener">Red Bull RB1</a>, <a href="https://commons.wikimedia.org/wiki/File:Williams-Cosworth_FW32_(2010).ogg" target="_blank" rel="noopener">Williams FW32</a>, <a href="https://commons.wikimedia.org/wiki/File:Red-Bull-Cosworth-STR1-2006-David-Coulthard.ogg" target="_blank" rel="noopener">Toro Rosso STR1</a>, <a href="https://commons.wikimedia.org/wiki/File:F1-start-echoing-in-the-grounds-of-Goodwood-House.ogg" target="_blank" rel="noopener">Goodwood start</a>. Licensed <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a>, converted to MP3, then cut into loops and pitch-shifted in the browser.</p>
     <p class="ft-credits">Driving-game car: <a href="https://sketchfab.com/3d-models/f1-2022-free-013c9e89d2244e37924031dfe4ccf4c3" target="_blank" rel="noopener">"F1 2022 {FREE!!}"</a> by <a href="https://sketchfab.com/3dblender_1" target="_blank" rel="noopener">3dblender_1</a> on Sketchfab, licensed <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Repainted in team colours, with the rear-wing flap split off and a driver helmet added.</p>
     <a href="#hero" class="btn btn-ghost">Back to the grid ↑</a>
+    <p class="ft-keys">Press <kbd>?</kbd> for keyboard shortcuts</p>
   </div>
 </footer>
 
@@ -478,7 +491,23 @@
   </defs>
 </svg>
 
-<script src="js/data.js?v=11"></script>
-<script src="js/main.js?v=11"></script>
+<!-- glossary tooltip + shortcuts overlay -->
+<div class="gl-tip" id="glTip" role="tooltip"><b></b><p></p></div>
+<div class="modal keys-modal" id="keysModal"><div class="modal-bg"></div><div class="modal-card keys-card">
+  <button class="mc-close" id="keysClose">✕</button>
+  <h3>Keyboard shortcuts</h3>
+  <dl>
+    <dt><kbd>J</kbd> <kbd>K</kbd></dt><dd>Next / previous section</dd>
+    <dt><kbd>H</kbd></dt><dd>Back to the top</dd>
+    <dt><kbd>/</kbd></dt><dd>Search the glossary</dd>
+    <dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Previous / next circuit (in Tracks)</dd>
+    <dt><kbd>D</kbd></dt><dd>Open the 3D Drive simulator</dd>
+    <dt><kbd>Space</kbd></dt><dd>Reaction test (when it is on screen)</dd>
+    <dt><kbd>Esc</kbd></dt><dd>Close a window</dd>
+  </dl>
+</div></div>
+
+<script src="js/data.js?v=13"></script>
+<script src="js/main.js?v=13"></script>
 </body>
 </html>

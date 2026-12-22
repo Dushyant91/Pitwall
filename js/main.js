@@ -30,6 +30,67 @@ function paintCar(el, color, color2, helmet) {
 }
 
 /* =========================================================
+   HOVER GLOSSARY — paddock words get a dotted underline and
+   a tooltip, so the full Glossary section is only for browsing
+   ========================================================= */
+const TERM_SKIP = new Set(['Grid', 'Drag', 'Delta', 'Box, box', 'Dirty Air Wake', 'Sprint', 'Pit Stop']);
+const TERMS = [];
+GLOSSARY.forEach(([t, d]) => {
+  if (TERM_SKIP.has(t)) return;
+  t.split(' / ').forEach(v => TERMS.push({ key: v.toLowerCase(), term: t, def: d }));
+});
+TERMS.sort((a, b) => b.key.length - a.key.length);
+const termRe = new RegExp(`(?<![\\w-])(${TERMS.map(x => x.key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?![\\w-])`, 'gi');
+const TERM_NO = 'h1,h2,h3,h4,button,a,select,label,input,svg,.gl-term,.sec-num,.tv-stats,.qz-a,.pp-tag,.aero-toggle,.tyre-pick,.tyre-bars';
+/* wrap the first mention of each term inside root */
+function linkTerms(root, used = new Set()) {
+  if (!root) return;
+  const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+    acceptNode: n => n.parentElement.closest(TERM_NO) || !n.nodeValue.trim() ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT
+  });
+  const nodes = []; while (walk.nextNode()) nodes.push(walk.currentNode);
+  nodes.forEach(node => {
+    const txt = node.nodeValue; termRe.lastIndex = 0;
+    let m, last = 0, frag = null;
+    while ((m = termRe.exec(txt))) {
+      const hit = TERMS.find(x => x.key === m[1].toLowerCase());
+      if (!hit || used.has(hit.term)) continue;
+      used.add(hit.term);
+      frag = frag || document.createDocumentFragment();
+      frag.append(txt.slice(last, m.index));
+      const span = document.createElement('span');
+      span.className = 'gl-term'; span.tabIndex = 0; span.dataset.term = hit.term; span.textContent = m[1];
+      frag.append(span); last = m.index + m[1].length;
+    }
+    if (frag) { frag.append(txt.slice(last)); node.replaceWith(frag); }
+  });
+}
+(function termTips() {
+  const tip = $('#glTip');
+  let cur = null;
+  function show(el) {
+    const t = GLOSSARY.find(g => g[0] === el.dataset.term); if (!t) return;
+    cur = el;
+    tip.querySelector('b').textContent = t[0];
+    tip.querySelector('p').textContent = t[1];
+    tip.classList.add('show');
+    const r = el.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+    const x = clamp(r.left + r.width / 2 - w / 2, 12, innerWidth - w - 12);
+    const above = r.top - h - 10 > 70;
+    tip.style.left = x + 'px';
+    tip.style.top = (above ? r.top - h - 10 : r.bottom + 10) + 'px';
+    tip.classList.toggle('below', !above);
+  }
+  function hide() { cur = null; tip.classList.remove('show'); }
+  document.addEventListener('mouseover', e => { const el = e.target.closest('.gl-term'); if (el) show(el); });
+  document.addEventListener('mouseout', e => { if (e.target.closest('.gl-term')) hide(); });
+  document.addEventListener('focusin', e => { if (e.target.classList.contains('gl-term')) show(e.target); });
+  document.addEventListener('focusout', e => { if (e.target.classList.contains('gl-term')) hide(); });
+  document.addEventListener('click', e => { const el = e.target.closest('.gl-term'); if (el) { cur === el ? hide() : show(el); } else hide(); });
+  addEventListener('scroll', hide, { passive: true });
+})();
+
+/* =========================================================
    ENGINE SOUND (Web Audio synth — no files needed)
    ========================================================= */
 const Engine = {
@@ -123,7 +184,7 @@ function runLoader() {
   const bar = $('#ldBar'), status = $('#ldStatus'), rpmEl = $('#ldRpm'), gearEl = $('#ldGear');
   const needle = $('#tachoNeedle'), arc = $('#tachoArc');
   const msgs = ['WARMING UP TYRES…', 'FIRING UP POWER UNIT…', 'LOADING TELEMETRY…', 'MAPPING 24 CIRCUITS…', 'BRIEFING 22 DRIVERS…', 'FORMATION LAP COMPLETE'];
-  const DUR = 3400;
+  const DUR = 1500;
   let start = performance.now(), done = false, pageLoaded = document.readyState === 'complete';
   window.addEventListener('load', () => pageLoaded = true);
   let rpm = 3000, gear = 0;
@@ -153,7 +214,7 @@ function runLoader() {
     done = true;
     cols.forEach(c => c.classList.add('on'));
     status.textContent = 'ALL LIGHTS ON…';
-    const hold = 600 + Math.random() * 900;
+    const hold = 250 + Math.random() * 350;
     setTimeout(lightsOut, hold);
   }
   let out = false;
@@ -174,15 +235,28 @@ function runLoader() {
     }
     setTimeout(() => {
       loader.classList.add('exit');
-      document.body.classList.remove('loading');
-      document.body.classList.add('ready');
+      revealPage();
       boostWarp(4);
-      startCounters($('#hero'));
-    }, 1300);
-    setTimeout(() => loader.remove(), 2500);
+    }, 800);
+    setTimeout(() => loader.remove(), 2000);
   }
   $('#ldSkip').addEventListener('click', () => { done = true; lightsOut(); });
   requestAnimationFrame(frame);
+}
+function revealPage() {
+  document.body.classList.remove('loading');
+  document.body.classList.add('ready');
+  startCounters($('#hero'));
+}
+/* play the lights-out intro once per visit, and never on a deep link */
+function startIntro() {
+  let seen = false;
+  try { seen = sessionStorage.getItem('pw-intro') === '1'; sessionStorage.setItem('pw-intro', '1'); } catch (e) {}
+  const deep = location.hash && location.hash !== '#hero';
+  if (seen || deep || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    $('#loader').remove();
+    revealPage();
+  } else runLoader();
 }
 
 /* =========================================================
@@ -279,20 +353,20 @@ let lastY = 0;
 addEventListener('scroll', () => {
   const y = scrollY;
   nav.classList.toggle('scrolled', y > 40);
-  nav.classList.toggle('hidden', y > lastY && y > 400 && !$('.nav-links').classList.contains('open'));
   if (Math.abs(y - lastY) > 2) boostWarp(Math.min(2, Math.abs(y - lastY) / 40));
   lastY = y;
   prog.style.transform = `scaleX(${y / (document.documentElement.scrollHeight - innerHeight)})`;
 }, { passive: true });
 $('#burger').addEventListener('click', () => $('.nav-links').classList.toggle('open'));
 $$('.nav-links a').forEach(a => a.addEventListener('click', () => $('.nav-links').classList.remove('open')));
+let activeSec = null;
 const secObs = new IntersectionObserver(entries => {
   entries.forEach(e => {
-    if (e.isIntersecting) {
-      $$('.nav-links a').forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + e.target.id));
-    }
+    if (!e.isIntersecting) return;
+    activeSec = e.target.id;
+    $$('.nav-links a').forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + e.target.id));
   });
-}, { rootMargin: '-45% 0px -50% 0px' });
+}, { rootMargin: '-40% 0px -55% 0px' });
 $$('main section[id]').forEach(s => secObs.observe(s));
 
 /* reveal + counters */
@@ -339,6 +413,7 @@ function selectWeekend(i) {
   if (w.title === 'Qualifying') extra = `<div class="quali"><div><b>Q1</b>18 min · 22 → 16</div><div><b>Q2</b>15 min · 16 → 10</div><div><b>Q3</b>12 min · Top 10</div></div>`;
   if (w.title === 'The Grand Prix') extra = `<div class="quali"><div><b>~305 km</b>distance</div><div><b>2 hrs</b>max time</div><div><b>≥1</b>pit stop</div></div>`;
   wkDetail.innerHTML = `<div class="big-icon">${w.icon}</div><h4>${w.title}</h4><p>${w.d}</p>${extra}`;
+  linkTerms(wkDetail);
 }
 selectWeekend(0);
 let wkAuto = setInterval(() => {
@@ -376,12 +451,14 @@ function showPart(id, silent) {
     <div class="pp-adv"><b>GO DEEPER</b>${p.adv}</div>
     <div class="pp-nav"><button data-d="-1">← Prev</button><button data-d="1">Next →</button></div>
   </div>`;
+  linkTerms(panel);
   $$('.pp-nav button', panel).forEach(b => b.addEventListener('click', () => {
     const n = (i + +b.dataset.d + ANATOMY.length) % ANATOMY.length;
     showPart(ANATOMY[n].id);
   }));
   if (id === 'rw' && !silent) setAero(true);
 }
+showPart(ANATOMY[0].id, true);
 function setAero(straight) {
   carStage.classList.toggle('straight', straight);
   $('#aeroStraight').classList.toggle('active', straight);
@@ -503,7 +580,7 @@ function setTyre(k) {
   document.documentElement.style.setProperty('--tyre', t.color);
   $('#tyreText').textContent = 'P ZERO · ' + t.name.toUpperCase();
   $('#tyreName').textContent = t.name; $('#tyreName').style.color = t.color;
-  $('#tyreDesc').textContent = t.desc;
+  $('#tyreDesc').textContent = t.desc; linkTerms($('#tyreDesc'));
   $('#tbGrip').style.width = s[0] + '%'; $('#tbDur').style.width = s[1] + '%'; $('#tbWarm').style.width = s[2] + '%';
   $('#tyreTemp').textContent = s[3] + '°C';
   $('#tyreTempBar').style.left = `calc(${clamp((s[3] - 40) / 80, 0, 1) * 100}% - 2px)`;
@@ -555,6 +632,7 @@ function openTeam(t) {
       <div class="mc-drivers">${t.drivers.map(d => `<div class="mc-driver"><b>${cc(d.f)} ${d.n}</b><small>${d.note}</small></div>`).join('')}</div>
     </div>`;
   paintCar($('.mc-car', mcard), t.color, t.color2);
+  linkTerms($('.mc-body', mcard));
   modal.classList.add('open');
   document.body.style.overflow = 'hidden';
   $('.mc-close', mcard).addEventListener('click', closeTeam);
@@ -619,7 +697,7 @@ function selectTrack(i) {
   $('#tvFirst').textContent = t.first;
   $('#tvDist').textContent = (t.len * t.laps).toFixed(1) + ' km';
   $('#tvType').textContent = t.type;
-  $('#tvFact').textContent = t.fact;
+  $('#tvFact').textContent = t.fact; linkTerms($('#tvFact'));
   $('#tvRec').textContent = t.rec;
 }
 $('#tvDrive').addEventListener('click', () => {
@@ -701,7 +779,9 @@ selectTrack(0);
   let user = null, anim = 0;
   function size() {
     const d = Math.min(2, devicePixelRatio || 1), r = cv.getBoundingClientRect();
+    if (!r.width) return;
     cv.width = r.width * d; cv.height = r.height * d; ctx.setTransform(d, 0, 0, d, 0, 0);
+    if (!best) best = findBest();
     draw(1);
   }
   function draw(prog) {
@@ -715,7 +795,19 @@ selectTrack(0);
     ctx.font = '11px Titillium Web, sans-serif'; ctx.fillStyle = '#6a6a7a'; ctx.strokeStyle = 'rgba(255,255,255,.06)'; ctx.lineWidth = 1;
     for (let i = 0; i <= 5; i++) { const v = mn + (mx - mn) * i / 5, y = Y(v); ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(w - pad.r, y); ctx.stroke(); ctx.fillText(v.toFixed(1) + 's', 4, y + 4); }
     for (let l = 1; l <= LAPS; l += 7) ctx.fillText('L' + l, X(l) - 8, h - 10);
-    if (!user) { ctx.fillStyle = '#9a9aab'; ctx.font = '16px Titillium Web'; ctx.fillText('Set your strategy and press "Simulate Race"', w / 2 - 150, h / 2); return; }
+    if (!user) {
+      if (best) {
+        ctx.setLineDash([4, 5]); ctx.strokeStyle = 'rgba(180,140,255,.7)'; ctx.lineWidth = 1.5; ctx.beginPath();
+        best.laps.forEach((l, i) => { const v = l.pit ? l.lt - PIT : l.lt; i ? ctx.lineTo(X(i + 1), Y(v)) : ctx.moveTo(X(1), Y(v)); });
+        ctx.stroke(); ctx.setLineDash([]);
+      }
+      ctx.fillStyle = '#c8c8d4'; ctx.font = '15px Titillium Web'; ctx.textAlign = 'center';
+      ctx.fillText('The dashed line is the computer\'s best strategy.', w / 2, pad.t + 30);
+      ctx.fillStyle = '#9a9aab';
+      ctx.fillText('Set your tyres and pit lap, then press "Simulate Race" to try to beat it.', w / 2, pad.t + 52);
+      ctx.textAlign = 'left';
+      return;
+    }
     const upto = Math.max(1, Math.floor(prog * LAPS));
     // best (dashed ghost)
     ctx.setLineDash([4, 5]); ctx.strokeStyle = 'rgba(180,140,255,.7)'; ctx.lineWidth = 1.5; ctx.beginPath();
@@ -870,8 +962,9 @@ glInput.addEventListener('input', renderGlossary);
   function end() {
     const pct = score / qs.length;
     const title = pct === 1 ? 'WORLD CHAMPION 🏆' : pct >= .75 ? 'RACE WINNER 🥇' : pct >= .5 ? 'POINTS FINISH' : 'BACK TO THE SIMULATOR';
-    box.innerHTML = `<div class="qz-end"><div class="score">${score}/${qs.length}</div><h3 style="font-family:var(--display);margin-top:10px">${title}</h3><p>${pct < 1 ? 'Switch the level to Engineer and explore the site to master the rest.' : 'You truly speak paddock.'}</p><button class="btn btn-red" id="qzAgain">Restart Quiz ↻</button></div>`;
+    box.innerHTML = `<div class="qz-end"><div class="score">${score}/${qs.length}</div><h3 style="font-family:var(--display);margin-top:10px">${title}</h3><p>${pct < 1 ? 'Revisit the chapters you have not finished, then try again.' : 'You truly speak paddock.'}</p><button class="btn btn-red" id="qzAgain">Restart Quiz ↻</button></div>`;
     $('#qzAgain').addEventListener('click', startQuiz);
+    Progress.quiz(score, qs.length);
     if (pct >= .75) confetti();
   }
   function confetti() {
@@ -891,10 +984,168 @@ glInput.addEventListener('input', renderGlossary);
 })();
 
 /* =========================================================
+   LEARNING PROGRESS — saved in localStorage
+   ========================================================= */
+const Progress = (() => {
+  const KEY = 'pw-progress';
+  const IDS = $$('main section[data-label]').map(s => s.id).filter(id => id !== 'drive');
+  let st = { done: [], quiz: 0 };
+  try { Object.assign(st, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) {}
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
+  const RANKS = [[0, 'Rookie'], [3, 'Racer'], [6, 'Pro'], [IDS.length, 'Champion']];
+  function rank() {
+    const n = st.done.length;
+    let r = RANKS[0][1];
+    RANKS.forEach(([min, name]) => { if (n >= min) r = name; });
+    if (r === 'Champion' && st.quiz < .75) r = 'Pro';
+    return r;
+  }
+  const listeners = [];
+  function changed() { save(); listeners.forEach(f => f()); }
+  return {
+    IDS,
+    has: id => st.done.includes(id),
+    count: () => st.done.length,
+    rank,
+    onChange: f => listeners.push(f),
+    mark(id) {
+      if (!IDS.includes(id) || st.done.includes(id)) return;
+      const before = rank();
+      st.done.push(id); changed();
+      const lbl = document.getElementById(id).dataset.label;
+      toast(`✓ ${lbl} done · ${st.done.length}/${IDS.length}`);
+      if (rank() !== before) setTimeout(() => toast(`Rank up: ${rank()}!`, true), 1600);
+    },
+    quiz(score, total) {
+      st.quiz = Math.max(st.quiz, score / total);
+      if (!st.done.includes('quiz')) this.mark('quiz'); else changed();
+    }
+  };
+})();
+function toast(msg, big) {
+  const t = document.createElement('div');
+  t.className = 'toast' + (big ? ' big' : '');
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.classList.add('out'), 2600);
+  setTimeout(() => t.remove(), 3200);
+}
+/* a section counts as done once you have spent a few seconds in it and reached
+   its end (the quiz once you finish it), so jumping past it does not count */
+const dwell = {}, endsVisible = new Set(), DWELL_MIN = 5;
+function checkDone() { endsVisible.forEach(id => { if ((dwell[id] || 0) >= DWELL_MIN) { Progress.mark(id); endsVisible.delete(id); } }); }
+const endObs = new IntersectionObserver(entries => entries.forEach(e => {
+  const id = e.target.parentElement.id;
+  if (e.isIntersecting && !Progress.has(id)) endsVisible.add(id); else endsVisible.delete(id);
+  checkDone();
+}), { rootMargin: '0px 0px -15% 0px' });
+setInterval(() => {
+  if (!activeSec || activeSec === 'hero' || activeSec === 'drive' || document.hidden) return;
+  dwell[activeSec] = (dwell[activeSec] || 0) + 1;
+  checkDone();
+}, 1000);
+Progress.IDS.forEach(id => {
+  if (id === 'quiz' || Progress.has(id)) return;
+  const end = document.createElement('div'); end.className = 'sec-end';
+  document.getElementById(id).appendChild(end);
+  endObs.observe(end);
+});
+function paintRank() {
+  const frac = Progress.count() / Progress.IDS.length;
+  $('#rankRing').style.strokeDashoffset = 94.25 * (1 - frac);
+  $('#rankName').textContent = Progress.rank();
+  $('#rankChip').title = `${Progress.count()} of ${Progress.IDS.length} sections done`;
+}
+
+function paintDone() {
+  $$('.nav-links a').forEach(a => a.classList.toggle('done', Progress.has(a.getAttribute('href').slice(1))));
+}
+Progress.onChange(() => { paintRank(); paintDone(); });
+paintRank(); paintDone();
+
+/* =========================================================
+   TEAM HEAD TO HEAD
+   ========================================================= */
+(function compare() {
+  const A = $('#cmpA'), B = $('#cmpB'), body = $('#cmpBody');
+  const opts = TEAMS.map((t, i) => `<option value="${i}">${t.name}</option>`).join('');
+  A.innerHTML = opts; B.innerHTML = opts; A.value = 0; B.value = 1;
+  const maxW = Math.max(...TEAMS.map(t => t.wcc)), maxD = Math.max(...TEAMS.map(t => t.wdc));
+  function bar(v, max, side, color) {
+    return `<div class="cmp-bar ${side}"><i style="width:${max ? Math.max(v / max * 100, v ? 4 : 0) : 0}%;background:${color}"></i><b>${v}</b></div>`;
+  }
+  function render() {
+    const a = TEAMS[+A.value], b = TEAMS[+B.value];
+    const row = (label, va, vb) => `<div class="cmp-row"><div class="cv l">${va}</div><span class="cl">${label}</span><div class="cv r">${vb}</div></div>`;
+    body.innerHTML = `
+      <div class="cmp-cars">
+        <div class="cmp-team" style="--tc:${a.color}">${carSvg('cmp-car')}<b>${a.name}</b><small>${a.full}</small></div>
+        <div class="cmp-team" style="--tc:${b.color}">${carSvg('cmp-car flip')}<b>${b.name}</b><small>${b.full}</small></div>
+      </div>
+      ${row("Constructors' titles", bar(a.wcc, maxW, 'l', a.color), bar(b.wcc, maxW, 'r', b.color))}
+      ${row("Drivers' titles", bar(a.wdc, maxD, 'l', a.color), bar(b.wdc, maxD, 'r', b.color))}
+      ${row('First entry', a.founded, b.founded)}
+      ${row('Power unit', a.pu, b.pu)}
+      ${row('Base', a.base, b.base)}
+      ${row('Drivers', a.drivers.map(d => `${cc(d.f)} ${d.n}`).join('<br>'), b.drivers.map(d => `${cc(d.f)} ${d.n}`).join('<br>'))}`;
+    const cars = $$('.cmp-car', body);
+    paintCar(cars[0], a.color, a.color2); paintCar(cars[1], b.color, b.color2);
+  }
+  [A, B].forEach(s => s.addEventListener('change', render));
+  render();
+})();
+
+/* =========================================================
+   KEYBOARD SHORTCUTS
+   ========================================================= */
+(function shortcuts() {
+  const km = $('#keysModal');
+  const open = () => { km.classList.add('open'); };
+  const close = () => { km.classList.remove('open'); };
+  $('#keysClose').addEventListener('click', close);
+  $('.modal-bg', km).addEventListener('click', close);
+  addEventListener('keydown', e => {
+    if (e.key === 'Escape') return close();
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
+    if ($('#teamModal').classList.contains('open')) return;
+    const k = e.key;
+    if (k === 'j' || k === 'J' || k === 'k' || k === 'K') {
+      const secs = $$('main section[id]');
+      const i = Math.max(0, secs.findIndex(x => x.id === activeSec));
+      const n = clamp(i + (k.toLowerCase() === 'j' ? 1 : -1), 0, secs.length - 1);
+      secs[n].scrollIntoView({ behavior: 'smooth' });
+      return;
+    }
+    if (k === 'h' || k === 'H') { scrollTo({ top: 0, behavior: 'smooth' }); return; }
+    if (k === 'd' || k === 'D') { location.href = 'drive.html'; return; }
+    if (k === '?') { km.classList.contains('open') ? close() : open(); return; }
+    if (k === '/') {
+      e.preventDefault();
+      $('#glossary').scrollIntoView({ behavior: 'smooth' });
+      $('#glSearch').focus({ preventScroll: true });
+      return;
+    }
+    if (k === 'ArrowLeft' || k === 'ArrowRight') {
+      const r = $('#tracks').getBoundingClientRect();
+      if (r.top > innerHeight * .6 || r.bottom < innerHeight * .4) return;
+      e.preventDefault();
+      const a = $('.tl-btn.active'), i = a ? +a.dataset.i : 0;
+      const n = (i + (k === 'ArrowRight' ? 1 : -1) + TRACKS.length) % TRACKS.length;
+      selectTrack(n);
+      const btn = $$('.tl-btn')[n], list = $('#trackList');
+      if (getComputedStyle(list).flexDirection === 'row') list.scrollLeft = btn.offsetLeft - list.clientWidth / 2;
+      else list.scrollTop = btn.offsetTop - list.offsetTop - list.clientHeight / 2 + btn.offsetHeight / 2;
+    }
+  });
+})();
+
+/* =========================================================
    INIT
    ========================================================= */
+$$('main section[data-label]').forEach(sec => { if (sec.id !== 'glossary' && sec.id !== 'quiz') linkTerms(sec); });
 renderGlossary();
 bindTilt();
 observeReveals();
-runLoader();
+startIntro();
 })();

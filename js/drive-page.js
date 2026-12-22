@@ -15,7 +15,6 @@ let lastY = 0;
 addEventListener('scroll', () => {
   const y = scrollY;
   nav.classList.toggle('scrolled', y > 40);
-  nav.classList.toggle('hidden', y > lastY && y > 400 && !$('.nav-links').classList.contains('open'));
   lastY = y;
   const max = document.documentElement.scrollHeight - innerHeight;
   prog.style.transform = `scaleX(${max > 0 ? y / max : 0})`;
