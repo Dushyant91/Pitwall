@@ -567,6 +567,18 @@ class GameAudio {
    GAME OVERLAY CONTROL
    ========================================================= */
 const overlay = $('#game');
+/* ---------- phones and tablets ---------- */
+const asTouch = () => overlay.classList.add('touch');
+if (matchMedia('(pointer: coarse)').matches) asTouch();
+overlay.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') asTouch(); });
+// no double-tap or pinch zoom while driving. Menus keep their taps and scrolling.
+overlay.addEventListener('touchstart', e => {
+  if (e.target.closest('[data-k]') || !e.target.closest('button, a, input, label, .g-panel, .g-loading')) e.preventDefault();
+}, { passive: false });
+['gesturestart', 'dblclick', 'contextmenu'].forEach(ev => overlay.addEventListener(ev, e => e.preventDefault()));
+// the zoom lock and full-width view apply only during a game; the setup page can still be zoomed
+const vpMeta = $('meta[name=viewport]'), vpPage = vpMeta.content;
+const lockZoom = on => { vpMeta.content = on ? 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover' : vpPage; };
 let game = null;
 $('#dsStart').addEventListener('click', () => startGame(false));
 $('#dsDemo').addEventListener('click', () => startGame(true));
@@ -587,6 +599,7 @@ function renderChallenges() {
 }
 
 async function startGame(ai, chId = null) {
+  lockZoom(true);
   overlay.classList.add('open');
   document.body.classList.add('in-game');
   document.body.style.overflow = 'hidden';
@@ -626,6 +639,7 @@ async function startGame(ai, chId = null) {
   ld.classList.remove('show');
 }
 function closeGame() {
+  lockZoom(false);
   if (game) { game.destroy(); game = null; }
   overlay.classList.remove('open');
   document.body.classList.remove('in-game');
@@ -696,7 +710,7 @@ class Game {
     const T = this.T, host = $('#gCanvas');
     const r = this.renderer = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', logarithmicDepthBuffer: true });   // big landscapes: no far-off flicker
     r.setPixelRatio(Math.min(devicePixelRatio || 1, 1.75));
-    r.setSize(host.clientWidth, host.clientHeight);
+    r.setSize(host.clientWidth, host.clientHeight, false);
     r.shadowMap.enabled = true;
     r.shadowMap.type = T.PCFSoftShadowMap;
     r.toneMapping = T.ACESFilmicToneMapping;
@@ -705,9 +719,13 @@ class Game {
     host.appendChild(r.domElement);
     this.scene = new T.Scene();
     this.camera = new T.PerspectiveCamera(65, host.clientWidth / host.clientHeight, 0.1, 4000);
+    this.host = host;
     this.onResize = () => {
       const w = host.clientWidth, h = host.clientHeight;
-      r.setSize(w, h); this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
+      if (!w || !h) return;
+      this.viewW = w; this.viewH = h;
+      r.setSize(w, h, false);          // the stylesheet stretches the canvas; no fixed pixel size to go stale
+      this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
     };
     this.aniso = Math.min(8, r.capabilities.getMaxAnisotropy());
   }
@@ -1744,13 +1762,30 @@ class Game {
     };
     on(window, 'keydown', onKey); on(window, 'keyup', onKey);
     on(window, 'resize', this.onResize);
+    // phones report the old size while they rotate: follow the real size of the view instead
+    if (window.ResizeObserver) { this.ro = new ResizeObserver(() => this.onResize()); this.ro.observe($('#gCanvas')); }
     on(window, 'blur', () => { this.keys = {}; if (this.state === 'race' && !this.paused && !this.replayMode) this.togglePause(); });
-    $$('#gTouch button').forEach(b => {
-      const k = b.dataset.k;
-      const down = e => { e.preventDefault(); this.keys[k] = true; b.classList.add('on'); };
-      const up = () => { this.keys[k] = false; b.classList.remove('on'); };
-      on(b, 'pointerdown', down); ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => on(b, ev, up));
+    // touch pedals and steering: each finger drives the button it is on, and can slide to the next one
+    const pad = $('#gTouch'), fingers = new Map();
+    const sync = () => $$('[data-k]', pad).forEach(b => {
+      const held = [...fingers.values()].includes(b);
+      if (held !== b.classList.contains('on')) { b.classList.toggle('on', held); this.keys[b.dataset.k] = held; }
     });
+    on(pad, 'pointerdown', e => {
+      const b = e.target.closest('[data-k]'); if (!b) return;
+      e.preventDefault();
+      if (b.hasPointerCapture(e.pointerId)) b.releasePointerCapture(e.pointerId);
+      fingers.set(e.pointerId, b); sync();
+    });
+    on(window, 'pointermove', e => {
+      const cur = fingers.get(e.pointerId); if (!cur) return;
+      const hit = document.elementFromPoint(e.clientX, e.clientY), b = hit && hit.closest('#gTouch [data-k]');
+      if (b && b !== cur && b.parentElement === cur.parentElement) { fingers.set(e.pointerId, b); sync(); }
+    });
+    ['pointerup', 'pointercancel'].forEach(ev => on(window, ev, e => { if (fingers.delete(e.pointerId)) sync(); }));
+    on(window, 'blur', () => { fingers.clear(); sync(); });
+    on($('#gReset'), 'click', () => { if (this.state === 'race' && !this.paused && !this.pitStop) this.respawn(); });
+    on($('#gBox'), 'click', () => { if (!this.paused) this.callBox(); });
     on($('#gCam'), 'click', () => this.cycleCam());
     on($('#gPauseBtn'), 'click', () => this.togglePause());
     on($('#gSound'), 'click', () => this.toggleSound());
@@ -1946,7 +1981,7 @@ class Game {
     const late = t.late, ap = Math.round(t.apex);
     let what;
     if (t.inc === 'wall') what = late != null && late > 8 ? `you hit the wall after braking ${Math.round(late)} m late. Brake earlier and turn in a little later.` : 'you hit the wall. Turn in a little later and take less speed in, so the car stays inside the barrier on the way out.';
-    else if (t.inc === 'spin') what = 'you spun. Too much throttle with the wheel turned: squeeze the throttle on as you straighten up (or press ↑ in short taps).';
+    else if (t.inc === 'spin') what = 'you spun. Too much throttle with the wheel turned: squeeze the throttle on as you straighten up (or use the throttle in short taps).';
     else if (t.inc === 'off') what = late != null && late > 8 ? `you braked ${Math.round(late)} m late and ran off the track. Brake earlier.` : 'you ran off the track. Take a little less speed in and aim for the inside kerb.';
     else if (ap < -40) what = `you nearly stopped here (${-ap} km/h slower than ${ref}). Brake less: the car can take this corner much faster.`;
     else if (late != null && late > 12 && ap < -4) what = `braked ${Math.round(late)} m later than ${ref} and ran out of grip: ${-ap} km/h slower at the apex. Brake a little earlier.`;
@@ -2447,7 +2482,7 @@ class Game {
       this.wingGone = true;
       if (this.fWing) this.fWing.visible = false;
       this.msg('FRONT WING GONE · BOX FOR A NEW NOSE', '#ff5a50', 2200);
-      this.coach('No front wing: much less grip at the front. Press <b>B</b> to box at the end of the lap for a new nose.', 6000);
+      this.coach(`No front wing: much less grip at the front. ${overlay.classList.contains('touch') ? 'Tap <b>BOX</b>' : 'Press <b>B</b>'} to box at the end of the lap for a new nose.`, 6000);
     } else this.msg(`FRONT WING DAMAGE · ${Math.round(tot * 100)}%`, '#ff8a3d', 1500);
     this.spawnDebris(side, Math.min(5, 1 + Math.round((tot - was) * 8)));
   }
@@ -2476,6 +2511,9 @@ class Game {
   /** write text/style only when it changed */
   set(key, el, val, fn) { if (this.ui.last[key] === val) return; this.ui.last[key] = val; fn(el, val); }
   updateVisuals(dt) {
+    // a phone can rotate without a (correct) resize event: compare the real size every frame
+    const vw = this.host.clientWidth, vh = this.host.clientHeight;
+    if (vw !== this.viewW || vh !== this.viewH) this.onResize();
     const T = this.T, c = this.car, g = this.carGroup, u = this.ui;
     const ci = this.idx || 0, N = this.N, nI = (ci + 1) % N;
     const along = (c.x - this.px[ci]) * this.tx[ci] + (c.z - this.pz[ci]) * this.tz[ci];
@@ -2566,6 +2604,8 @@ class Game {
       fov = 55;
     }
     this.camSnap = false;
+    // upright phone: widen the view so the road ahead still fits across the narrow screen
+    if (cam.aspect < 1 && typeof mode === 'number' && !this.camOverride) fov = Math.max(fov, 2 * Math.atan(.5 / cam.aspect) * 180 / Math.PI);
     if (Math.abs(cam.fov - fov) > .05) { cam.fov = lerp(cam.fov, fov, .1); cam.updateProjectionMatrix(); }
     this.tickWeather(dt);
     this.tickNightLights();
@@ -2629,6 +2669,7 @@ class Game {
     clearTimeout(this.msgT); clearTimeout(this.coachT);
     this.timers.forEach(clearTimeout); this.timers = [];
     if (this.ac) this.ac.abort();
+    if (this.ro) this.ro.disconnect();
     overlay.classList.remove('replaying', 'photo', 'photo-hud', 'mirror-on');
     ['gCoach', 'gCue', 'gChal', 'gMirror', 'gDmg', 'gBoxCall'].forEach(id => $('#' + id).classList.remove('show'));
     if (window.PW_Engine && PW_Engine.nodes) PW_Engine.vol(0, .2);

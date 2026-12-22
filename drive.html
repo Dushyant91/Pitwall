@@ -7,7 +7,7 @@
 <meta name="description" content="Drive a 3D Formula 1 car around 24 circuits: pick a track and team, wait for the lights and set a lap time.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Titillium+Web:wght@300;400;600;700;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=19">
+<link rel="stylesheet" href="css/style.css?v=23">
 </head>
 <body class="page-drive">
 
@@ -120,8 +120,8 @@
     <div class="g-btns"><button id="gSound">🔊 <span>Sound</span></button><button id="gCam">🎥 <span>Camera</span></button><button id="gErsBtn">⚡ <span>ERS mode</span></button><button id="gPauseBtn">❚❚ <span>Pause</span></button></div>
   </div>
   <div class="g-touch" id="gTouch">
-    <div><button data-k="left">◀</button><button data-k="right">▶</button></div>
-    <div><button data-k="boost" class="tb-boost">⚡</button><button data-k="down" class="tb-brake">BRAKE</button><button data-k="up" class="tb-gas">GAS</button></div>
+    <div class="tp-left"><button id="gReset" class="tb-sm" aria-label="Put the car back on track">↺ RESET</button><button id="gBox" class="tb-sm" aria-label="Call a pit stop">🔧 BOX</button><button data-k="left" aria-label="Steer left">◀</button><button data-k="right" aria-label="Steer right">▶</button></div>
+    <div class="tp-right"><button data-k="boost" class="tb-boost">⚡ BOOST</button><button data-k="down" class="tb-brake">BRAKE</button><button data-k="up" class="tb-gas">GAS</button></div>
   </div>
   <div class="g-replay" id="gReplay">
     <span class="gr-tag">● REPLAY</span>
@@ -223,6 +223,6 @@
 <script src="js/drive-page.js?v=12"></script>
 <script src="js/circuits.js?v=1"></script>
 <script src="js/world.js?v=13"></script>
-<script src="js/drive.js?v=24"></script>
+<script src="js/drive.js?v=26"></script>
 </body>
 </html>
