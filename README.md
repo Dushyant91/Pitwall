@@ -20,6 +20,7 @@ python serve.py
 - `js/main.js` — site animations and interactive sections
 - `js/drive.js` — the driving game: track builder, physics, bridges, tunnels, car, audio, HUD
 - `js/world.js` — per-circuit environments (sky, water, terrain, cities, landmarks)
+- `tools/build-lite-assets.mjs` — makes the small car model and sound clips the game downloads
 - `audio/`, `models/` — third-party recordings and 3D car model, see their `CREDITS.md`
 
 ## Credits

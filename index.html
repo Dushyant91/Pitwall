@@ -11,9 +11,13 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="PITWALL">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Titillium+Web:wght@300;400;600;700;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=13">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- fonts load in the background, so a slow connection does not hold the page back -->
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Titillium+Web:wght@300;400;600;700;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<noscript><link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Titillium+Web:wght@300;400;600;700;900&display=swap" rel="stylesheet"></noscript>
+<link rel="stylesheet" href="css/style.css?v=26">
 </head>
 <body class="loading">
 
@@ -67,8 +71,8 @@
   </ul>
   <a href="#quiz" class="rank-chip" id="rankChip" title="Your progress"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15"/><circle cx="18" cy="18" r="15" id="rankRing"/></svg><span id="rankName">Rookie</span></a>
   <a href="drive.html" class="nav-drive-btn">🏎 Drive</a>
-  <button id="soundBtn" class="sound-btn" title="Engine sound">🔇</button>
-  <button class="burger" id="burger" aria-label="Menu"><i></i><i></i><i></i></button>
+  <button id="soundBtn" class="sound-btn" title="Engine sound" aria-label="Engine sound">🔇</button>
+  <button class="burger" id="burger" aria-label="Menu" aria-expanded="false"><i></i><i></i><i></i></button>
 </nav>
 
 <main>
@@ -133,14 +137,14 @@
   </div>
 
   <!-- weekend timeline -->
-  <div class="sub-head reveal"><h3>A race weekend</h3><p>Click through how a Grand Prix weekend unfolds.</p></div>
+  <div class="sub-head reveal"><h3>A race weekend</h3><p>Step through how a Grand Prix weekend unfolds.</p></div>
   <div class="weekend reveal">
     <div class="wk-track" id="wkTrack"></div>
     <div class="wk-detail" id="wkDetail"></div>
   </div>
 
   <!-- points -->
-  <div class="sub-head reveal"><h3>How points work</h3><p>The top 10 finishers score. Hover over the bars.</p></div>
+  <div class="sub-head reveal"><h3>How points work</h3><p>The top 10 finishers score. These are each position's points.</p></div>
   <div class="points reveal" id="points"></div>
   <p class="note reveal">Sprint races (6 weekends a year) pay 8-7-6-5-4-3-2-1 to the top 8. The bonus point for the fastest lap was scrapped from 2025.</p>
   <p class="note reveal">Tie-break: if drivers finish level on points, the one with more wins ranks higher, then more 2nd places, and so on.</p>
@@ -155,7 +159,7 @@
   <div class="sec-head reveal">
     <span class="sec-num">02</span>
     <h2>Anatomy of a <em>rocket</em></h2>
-    <p>An F1 car has about 14,500 parts and is assembled to within ±0.1 mm. Click the pulsing points to take it apart.</p>
+    <p>An F1 car has about 14,500 parts and is assembled to within ±0.1 mm. Pick a glowing point to see what each part does.</p>
   </div>
 
   <div class="anatomy reveal">
@@ -173,11 +177,12 @@
         <button id="airBtn">💨 Show airflow</button>
       </div>
     </div>
+    <div class="part-chips" id="partChips" aria-label="Car parts"></div>
     <div class="part-panel" id="partPanel">
       <div class="pp-empty">
         <div class="pp-pulse"></div>
         <h3>Select a component</h3>
-        <p>Click any glowing point on the car. Each part has a short explanation and a deeper technical one.</p>
+        <p>Pick any glowing point on the car. Each part has a short explanation and a deeper technical one.</p>
       </div>
     </div>
   </div>
@@ -256,7 +261,7 @@
   <div class="sec-head reveal">
     <span class="sec-num">04</span>
     <h2>The <em>2026</em> grid</h2>
-    <p>11 teams, 22 drivers. Click a team to open its garage, or put two head to head below.</p>
+    <p>11 teams, 22 drivers. Choose a team to open its garage, or put two head to head below.</p>
   </div>
   <div class="teams-grid" id="teamsGrid"></div>
 
@@ -343,13 +348,13 @@
   <div class="sec-head reveal">
     <span class="sec-num">07</span>
     <h2>Are you <em>F1 fast?</em></h2>
-    <p>F1 drivers react to the start lights in about 0.2 seconds. Click or press Space when the lights go out. Jump the start and you're penalised.</p>
+    <p>F1 drivers react to the start lights in about 0.2 seconds. Tap (or press Space) when the lights go out. Jump the start and you're penalised.</p>
   </div>
   <div class="react reveal" id="react">
     <div class="gantry big" id="reactGantry">
       <div class="light-col"><i></i><i></i></div><div class="light-col"><i></i><i></i></div><div class="light-col"><i></i><i></i></div><div class="light-col"><i></i><i></i></div><div class="light-col"><i></i><i></i></div>
     </div>
-    <div class="react-msg" id="reactMsg">CLICK HERE TO START</div>
+    <div class="react-msg" id="reactMsg">TAP HERE TO START</div>
     <div class="react-scores"><span>LAST <b id="rLast">—</b></span><span>BEST <b id="rBest">—</b></span><span>F1 AVG <b>0.200</b></span></div>
   </div>
 </section>
@@ -373,7 +378,7 @@
     <h2>Speak <em>paddock</em></h2>
     <p>Every term you'll hear on the broadcast, from the basics to the technical ones.</p>
   </div>
-  <div class="gl-search reveal"><input type="text" id="glSearch" placeholder="Search: undercut, porpoising, apex…"><span id="glCount"></span></div>
+  <div class="gl-search reveal"><input type="text" id="glSearch" placeholder="Search, e.g. undercut" aria-label="Search the glossary"><span id="glCount"></span></div>
   <div class="glossary" id="glossaryList"></div>
 </section>
 
@@ -512,6 +517,6 @@
 </div></div>
 
 <script src="js/data.js?v=13"></script>
-<script src="js/main.js?v=13"></script>
+<script src="js/main.js?v=14"></script>
 </body>
 </html>
