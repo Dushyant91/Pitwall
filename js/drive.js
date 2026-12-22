@@ -579,6 +579,29 @@ overlay.addEventListener('touchstart', e => {
 // the zoom lock and full-width view apply only during a game; the setup page can still be zoomed
 const vpMeta = $('meta[name=viewport]'), vpPage = vpMeta.content;
 const lockZoom = on => { vpMeta.content = on ? 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover' : vpPage; };
+
+/* ---------- full screen ---------- */
+// iPhone browsers may not offer this for a page: there the button stays hidden and the setup page
+// explains the Home Screen app instead, which opens without browser bars
+const docEl = document.documentElement, fullBtn = $('#gFull');
+const fullOn = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+const canFull = !!((document.fullscreenEnabled && docEl.requestFullscreen) || (document.webkitFullscreenEnabled && docEl.webkitRequestFullscreen));
+const setFull = async on => {
+  if (on === fullOn()) return;
+  try { await (on ? (docEl.requestFullscreen || docEl.webkitRequestFullscreen).call(docEl) : (document.exitFullscreen || document.webkitExitFullscreen).call(document)); }
+  catch (e) { /* the browser refused: keep playing in the window */ }
+};
+const syncFull = () => {
+  fullBtn.setAttribute('aria-pressed', fullOn());
+  $('span', fullBtn).textContent = fullOn() ? 'Exit full screen' : 'Full screen';
+  fullBtn.setAttribute('aria-label', fullOn() ? 'Exit full screen' : 'Full screen');
+};
+fullBtn.hidden = !canFull;
+fullBtn.addEventListener('click', () => setFull(!fullOn()));
+['fullscreenchange', 'webkitfullscreenchange'].forEach(ev => document.addEventListener(ev, syncFull));
+const inApp = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+$('#dsAppTip').hidden = canFull || inApp || !/iPhone|iPod/.test(navigator.userAgent);
+
 let game = null;
 $('#dsStart').addEventListener('click', () => startGame(false));
 $('#dsDemo').addEventListener('click', () => startGame(true));
@@ -640,6 +663,7 @@ async function startGame(ai, chId = null) {
 }
 function closeGame() {
   lockZoom(false);
+  setFull(false);
   if (game) { game.destroy(); game = null; }
   overlay.classList.remove('open');
   document.body.classList.remove('in-game');

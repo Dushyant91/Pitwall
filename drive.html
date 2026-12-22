@@ -5,9 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Drive — PITWALL 3D Lap Simulator</title>
 <meta name="description" content="Drive a 3D Formula 1 car around 24 circuits: pick a track and team, wait for the lights and set a lap time.">
+<!-- opens without browser bars from a phone's Home Screen -->
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="PITWALL">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="theme-color" content="#101018">
+<link rel="manifest" href="drive.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Titillium+Web:wght@300;400;600;700;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=23">
+<link rel="stylesheet" href="css/style.css?v=24">
 </head>
 <body class="page-drive">
 
@@ -74,6 +82,7 @@
       </div>
       <button class="btn btn-red ds-start magnetic" id="dsStart">Lights out <span>→</span></button>
       <button class="btn btn-ghost ds-demo" id="dsDemo">👀 Watch an AI demo lap</button>
+      <p class="ds-app-tip" id="dsAppTip" hidden><b>Want full screen on iPhone?</b> Tap Share, then Add to Home Screen, and open PITWALL from the new icon. If you see "Open as Web App", keep it on.</p>
       <div class="ds-keys">
         <span><kbd>↑</kbd><kbd>W</kbd> Throttle</span><span><kbd>↓</kbd><kbd>S</kbd> Brake</span><span><kbd>←</kbd><kbd>→</kbd> Steer</span>
         <span><kbd>Shift</kbd> Boost</span><span><kbd>Q</kbd> ERS mode</span><span><kbd>B</kbd> Box (pit)</span><span><kbd>C</kbd> Camera</span><span><kbd>V</kbd> Mirror</span><span><kbd>R</kbd> Reset</span><span><kbd>Esc</kbd> Pause</span><span><kbd>M</kbd> Sound</span>
@@ -117,7 +126,7 @@
       <div class="g-ers"><small>ERS</small><div class="g-ers-bar"><i id="gErs"></i></div><span id="gErsMode" class="g-ersmode">BALANCED</span><span id="gAero" class="g-aero">CORNER MODE</span></div>
       <div class="g-car-row"><div class="g-tyre" id="gTyre"><i>M</i><span class="g-ttemp">70°</span><span class="g-twear">0%</span></div><span class="g-dmg" id="gDmg"></span><span class="g-box-call" id="gBoxCall"></span></div>
     </div>
-    <div class="g-btns"><button id="gSound">🔊 <span>Sound</span></button><button id="gCam">🎥 <span>Camera</span></button><button id="gErsBtn">⚡ <span>ERS mode</span></button><button id="gPauseBtn">❚❚ <span>Pause</span></button></div>
+    <div class="g-btns"><button id="gSound">🔊 <span>Sound</span></button><button id="gCam">🎥 <span>Camera</span></button><button id="gErsBtn">⚡ <span>ERS mode</span></button><button id="gFull" aria-label="Full screen" aria-pressed="false" hidden>⛶ <span>Full screen</span></button><button id="gPauseBtn">❚❚ <span>Pause</span></button></div>
   </div>
   <div class="g-touch" id="gTouch">
     <div class="tp-left"><button id="gReset" class="tb-sm" aria-label="Put the car back on track">↺ RESET</button><button id="gBox" class="tb-sm" aria-label="Call a pit stop">🔧 BOX</button><button data-k="left" aria-label="Steer left">◀</button><button data-k="right" aria-label="Steer right">▶</button></div>
@@ -223,6 +232,6 @@
 <script src="js/drive-page.js?v=12"></script>
 <script src="js/circuits.js?v=1"></script>
 <script src="js/world.js?v=13"></script>
-<script src="js/drive.js?v=26"></script>
+<script src="js/drive.js?v=27"></script>
 </body>
 </html>
