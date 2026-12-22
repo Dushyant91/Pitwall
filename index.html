@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PITWALL — Learn Formula 1 From Zero to Engineer</title>
+<meta name="description" content="An interactive, animated guide to Formula 1: cars, teams, tracks, rules, strategy and history.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Titillium+Web:wght@300;400;600;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css?v=13">
+</head>
+<body class="loading">
+
+<!-- ================= LOADER: LIGHTS OUT ================= -->
+<div id="loader">
+  <div class="ld-grid"></div>
+  <div class="ld-inner">
+    <div class="ld-brand">PIT<span>WALL</span></div>
+    <div class="gantry">
+      <div class="light-col"><i></i><i></i></div>
+      <div class="light-col"><i></i><i></i></div>
+      <div class="light-col"><i></i><i></i></div>
+      <div class="light-col"><i></i><i></i></div>
+      <div class="light-col"><i></i><i></i></div>
+    </div>
+    <div class="ld-tacho">
+      <svg viewBox="0 0 200 120">
+        <path class="tacho-bg" d="M20,110 A80,80 0 0 1 180,110"/>
+        <path class="tacho-fg" id="tachoArc" d="M20,110 A80,80 0 0 1 180,110"/>
+        <line id="tachoNeedle" x1="100" y1="110" x2="100" y2="40"/>
+        <circle cx="100" cy="110" r="6" fill="#e10600"/>
+      </svg>
+      <div class="ld-readout"><span id="ldRpm">0</span><small>RPM</small></div>
+      <div class="ld-gear" id="ldGear">N</div>
+    </div>
+    <div class="ld-bar"><div id="ldBar"></div></div>
+    <div class="ld-status" id="ldStatus">WARMING UP TYRES…</div>
+  </div>
+  <div class="ld-go" id="ldGo"><span>LIGHTS OUT</span><span>AND AWAY WE GO</span></div>
+  <div class="ld-shutter top"></div><div class="ld-shutter bottom"></div>
+  <button class="ld-skip" id="ldSkip">SKIP ›</button>
+</div>
+
+<div id="cursor"></div><div id="cursorDot"></div>
+<div id="scrollProgress"></div>
+
+<!-- ================= NAV ================= -->
+<nav id="nav">
+  <a href="#hero" class="logo">PIT<span>WALL</span></a>
+  <ul class="nav-links">
+    <li><a href="#basics">Basics</a></li>
+    <li><a href="#car">The Car</a></li>
+    <li><a href="#tyres">Tyres</a></li>
+    <li><a href="#teams">Teams</a></li>
+    <li><a href="#tracks">Tracks</a></li>
+    <li><a href="#strategy">Strategy</a></li>
+    <li><a href="#reaction">Reaction</a></li>
+    <li><a href="#history">History</a></li>
+    <li><a href="#glossary">Glossary</a></li>
+    <li><a href="#quiz">Quiz</a></li>
+  </ul>
+  <a href="#quiz" class="rank-chip" id="rankChip" title="Your progress"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15"/><circle cx="18" cy="18" r="15" id="rankRing"/></svg><span id="rankName">Rookie</span></a>
+  <a href="drive.html" class="nav-drive-btn">🏎 Drive</a>
+  <button id="soundBtn" class="sound-btn" title="Engine sound">🔇</button>
+  <button class="burger" id="burger" aria-label="Menu"><i></i><i></i><i></i></button>
+</nav>
+
+/div>
+
+<main>
+<!-- ================= HERO ================= -->
+<section id="hero">
+  <canvas id="warp"></canvas>
+  <div class="hero-content">
+    <div class="hero-kicker"><span class="dot"></span> 2026 SEASON · A NEW ERA OF REGULATIONS</div>
+    <h1 class="hero-title">
+      <span class="ht-line"><span data-split>FORMULA</span></span>
+      <span class="ht-line big"><span data-split>ONE</span></span>
+    </h1>
+    <p class="hero-sub">From <b>"what is a pit stop?"</b> to <b>"how does the MGU-K deploy energy?"</b>: learn the fastest sport on Earth by playing with it.</p>
+    <div class="hero-cta">
+      <a href="#basics" class="btn btn-red magnetic" id="heroStart">Start Learning <span>→</span></a>
+      <button class="btn btn-ghost magnetic" id="revBtn">🔊 Rev the Engine</button>
+    </div>
+  </div>
+  <div class="hero-stats">
+    <div class="hs"><b data-count="350">0</b><small>km/h top speed</small></div>
+    <div class="hs"><b data-count="1000" data-suffix="+">0</b><small>horsepower</small></div>
+    <div class="hs"><b data-count="6" data-suffix="G">0</b><small>braking force</small></div>
+    <div class="hs"><b data-count="2" data-decimal="1" data-from="2.0" data-suffix="s">0</b><small>pit stop</small></div>
+  </div>
+  <div class="hero-car-track">
+    <svg class="hero-car" viewBox="0 0 1000 300"><use href="#carSide"/></svg>
+  </div>
+  <div class="scroll-hint"><span></span>SCROLL</div>
+</section>
+
+<!-- marquee -->
+<div class="marquee"><div class="marquee-track">
+  <span>11 TEAMS</span><b>◆</b><span>22 DRIVERS</span><b>◆</b><span>24 RACES</span><b>◆</b><span>5 CONTINENTS</span><b>◆</b><span>1 CHAMPION</span><b>◆</b>
+  <span>11 TEAMS</span><b>◆</b><span>22 DRIVERS</span><b>◆</b><span>24 RACES</span><b>◆</b><span>5 CONTINENTS</span><b>◆</b><span>1 CHAMPION</span><b>◆</b>
+</div></div>
+
+<!-- ================= BASICS ================= -->
+<section id="basics" class="section" data-label="Basics">
+  <div class="sec-head reveal">
+    <span class="sec-num">01</span>
+    <h2>What is <em>Formula 1?</em></h2>
+    <p>The pinnacle of motorsport. 22 of the best drivers in the world race the fastest circuit cars ever built, at 24 Grands Prix across the globe.</p>
+  </div>
+
+  <div class="cards-3">
+    <div class="info-card reveal tilt">
+      <div class="ic-icon">🏎️</div>
+      <h3>Two championships</h3>
+      <p>The <b>Drivers'</b> title goes to the best individual. The <b>Constructors'</b> title goes to the best team, adding up both drivers' points.</p>
+    </div>
+    <div class="info-card reveal tilt">
+      <div class="ic-icon">🛠️</div>
+      <h3>Teams build their own cars</h3>
+      <p>Unlike most racing series, every team designs and builds its own chassis. The car matters as much as the driver.</p>
+      <p>Teams can buy a power unit and some parts, such as the gearbox, from other manufacturers, but the aerodynamics must be their own.</p>
+    </div>
+    <div class="info-card reveal tilt">
+      <div class="ic-icon">🌍</div>
+      <h3>A global show</h3>
+      <p>Races run from March to December on 5 continents: street circuits, desert night races and historic tracks from the 1950s.</p>
+    </div>
+  </div>
+
+  <!-- weekend timeline -->
+  <div class="sub-head reveal"><h3>A race weekend</h3><p>Click through how a Grand Prix weekend unfolds.</p></div>
+  <div class="weekend reveal">
+    <div class="wk-track" id="wkTrack"></div>
+    <div class="wk-detail" id="wkDetail"></div>
+  </div>
+
+  <!-- points -->
+  <div class="sub-head reveal"><h3>How points work</h3><p>The top 10 finishers score. Hover over the bars.</p></div>
+  <div class="points reveal" id="points"></div>
+  <p class="note reveal">Sprint races (6 weekends a year) pay 8-7-6-5-4-3-2-1 to the top 8. The bonus point for the fastest lap was scrapped from 2025.</p>
+  <p class="note reveal">Tie-break: if drivers finish level on points, the one with more wins ranks higher, then more 2nd places, and so on.</p>
+
+  <!-- flags -->
+  <div class="sub-head reveal"><h3>Flags: the language of the track</h3><p>Marshals talk to drivers with flags. Tap one to learn what it means.</p></div>
+  <div class="flags reveal" id="flags"></div>
+</section>
+
+<!-- ================= CAR ================= -->
+<section id="car" class="section dark" data-label="The Car">
+  <div class="sec-head reveal">
+    <span class="sec-num">02</span>
+    <h2>Anatomy of a <em>rocket</em></h2>
+    <p>An F1 car has about 14,500 parts and is assembled to within ±0.1 mm. Click the pulsing points to take it apart.</p>
+  </div>
+
+  <div class="anatomy reveal">
+    <div class="car-stage" id="carStage">
+      <div class="car-grid"></div>
+      <div class="car-frame">
+        <svg class="car-big" id="carBig" viewBox="0 0 1000 300"><use href="#carSide"/></svg>
+        <canvas class="airflow" id="airflow"></canvas>
+        <div id="hotspots"></div>
+      </div>
+      <div class="aero-toggle">
+        <span>ACTIVE AERO</span>
+        <button id="aeroCorner" class="active">Corner Mode</button>
+        <button id="aeroStraight">Straight Mode</button>
+        <button id="airBtn">💨 Show airflow</button>
+      </div>
+    </div>
+    <div class="part-panel" id="partPanel">
+      <div class="pp-empty">
+        <div class="pp-pulse"></div>
+        <h3>Select a component</h3>
+        <p>Click any glowing point on the car. Each part has a short explanation and a deeper technical one.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="spec-strip reveal">
+    <div><b data-count="768">0</b><small>kg minimum weight (2026)</small></div>
+    <div><b data-count="3400">0</b><small>mm max wheelbase</small></div>
+    <div><b data-count="1900">0</b><small>mm max width</small></div>
+    <div><b data-count="15000">0</b><small>max RPM</small></div>
+  </div>
+
+  <!-- POWER UNIT -->
+  <div class="sub-head reveal"><h3>The power unit: half fire, half lightning</h3><p>Press the throttle and watch energy flow. Brake to harvest it back.</p></div>
+  <div class="pu reveal">
+    <div class="pu-diagram">
+      <svg viewBox="0 0 700 320" id="puSvg">
+        <defs>
+          <linearGradient id="gFuel" x1="0" x2="1"><stop offset="0" stop-color="#ff7a00"/><stop offset="1" stop-color="#e10600"/></linearGradient>
+          <linearGradient id="gElec" x1="0" x2="1"><stop offset="0" stop-color="#00e0ff"/><stop offset="1" stop-color="#5b7bff"/></linearGradient>
+        </defs>
+        <path class="flow fuel" d="M110,80 L260,80"/>
+        <path class="flow fuel" d="M360,110 L360,160 L500,160"/>
+        <path class="flow elec" id="flowK" d="M210,250 L340,250 L340,200 L500,200"/>
+        <path class="flow elec harvest" d="M500,220 L360,220 L360,270 L230,270"/>
+        <g class="pu-box" transform="translate(20,45)"><rect width="90" height="70" rx="8"/><text x="45" y="32">FUEL</text><text x="45" y="52" class="sm">100% sustainable</text></g>
+        <g class="pu-box ice" transform="translate(260,40)"><rect width="200" height="80" rx="10"/><text x="100" y="36">1.6L V6 TURBO</text><text x="100" y="58" class="sm">≈ 400 kW</text></g>
+        <g class="pu-box es" transform="translate(110,215)"><rect width="120" height="80" rx="10"/><text x="60" y="36">BATTERY</text><text x="60" y="58" class="sm">Energy Store</text></g>
+        <g class="pu-box k" transform="translate(260,230)" style="display:none"></g>
+        <g class="pu-box wheels" transform="translate(500,130)"><rect width="170" height="110" rx="10"/><text x="85" y="46">REAR WHEELS</text><text x="85" y="70" class="sm" id="puKw">0 kW</text></g>
+        <text x="420" y="300" class="lbl">MGU-K ≈ 350 kW</text>
+      </svg>
+    </div>
+    <div class="pu-controls">
+      <div class="pu-mode" id="puMode">IDLE</div>
+      <button class="hold-btn throttle" id="btnThrottle">HOLD · THROTTLE</button>
+      <button class="hold-btn brake" id="btnBrake">HOLD · BRAKE</button>
+      <div class="battery"><div class="bat-fill" id="batFill"></div><span id="batTxt">50%</span></div>
+      <p class="small">The battery drains as the electric motor helps accelerate and refills under braking. Managing it is a big part of 2026 racing.</p>
+      <p class="small">The MGU-K can harvest up to 8.5 MJ per lap. As speed rises, electrical deployment tapers off, so drivers and engineers decide where on the lap to spend energy for the best lap time or an overtake.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ================= TYRES ================= -->
+<section id="tyres" class="section" data-label="Tyres">
+  <div class="sec-head reveal">
+    <span class="sec-num">03</span>
+    <h2>Rubber <em>makes the race</em></h2>
+    <p>Five tyre types, one supplier, and endless strategy. Choose a compound.</p>
+  </div>
+  <div class="tyre-lab reveal">
+    <div class="tyre-wrap">
+      <div class="tyre" id="tyre">
+        <div class="tyre-wall" id="tyreWall"></div>
+        <div class="tyre-rim"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="tyre-text" id="tyreText">P ZERO · SOFT</div>
+      </div>
+      <div class="tyre-temp"><span>TEMP</span><div class="tt-bar"><i id="tyreTempBar"></i></div><b id="tyreTemp">95°C</b></div>
+    </div>
+    <div class="tyre-info">
+      <div class="tyre-pick" id="tyrePick"></div>
+      <h3 id="tyreName">Soft</h3>
+      <p id="tyreDesc"></p>
+      <div class="tyre-bars">
+        <label>GRIP <div class="tb"><i id="tbGrip"></i></div></label>
+        <label>DURABILITY <div class="tb"><i id="tbDur"></i></div></label>
+        <label>WARM-UP <div class="tb"><i id="tbWarm"></i></div></label>
+      </div>
+      <p class="small">Pirelli brings three dry compounds to each race, chosen from a wider range (C1 is the hardest, higher numbers are softer). They are always labelled Soft, Medium and Hard on the weekend.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ================= TEAMS ================= -->
+<section id="teams" class="section dark" data-label="Teams">
+  <div class="sec-head reveal">
+    <span class="sec-num">04</span>
+    <h2>The <em>2026</em> grid</h2>
+    <p>11 teams, 22 drivers. Click a team to open its garage, or put two head to head below.</p>
+  </div>
+  <div class="teams-grid" id="teamsGrid"></div>
+
+  <div class="sub-head reveal"><h3>Head to head</h3><p>Pick two teams to compare them side by side.</p></div>
+  <div class="compare reveal" id="compare">
+    <div class="cmp-pick"><select id="cmpA" aria-label="First team"></select><span class="cmp-vs">VS</span><select id="cmpB" aria-label="Second team"></select></div>
+    <div class="cmp-body" id="cmpBody"></div>
+  </div>
+</section>
+
+<div class="modal" id="teamModal"><div class="modal-bg"></div><div class="modal-card" id="teamModalCard"></div></div>
+
+<!-- ================= TRACKS ================= -->
+<section id="tracks" class="section" data-label="Tracks">
+  <div class="sec-head reveal">
+    <span class="sec-num">05</span>
+    <h2>24 battlegrounds, <em>one season</em></h2>
+    <p>Pick a circuit and watch a lap unfold. Maps are schematic, not to scale.</p>
+  </div>
+  <div class="track-explorer reveal">
+    <div class="track-list" id="trackList"></div>
+    <div class="track-view">
+      <div class="tv-head">
+        <div><span class="tv-flag" id="tvFlag"></span><h3 id="tvName"></h3><p id="tvCircuit"></p></div>
+        <div class="tv-round" id="tvRound"></div>
+      </div>
+      <div class="tv-map">
+        <svg viewBox="-8 -8 116 116" id="trackSvg">
+          <path id="trackGlow" class="track-glow"/>
+          <path id="trackPath" class="track-path"/>
+          <path id="trackTrail" class="track-trail"/>
+          <circle id="trackStart" r="2.2" class="track-start"/>
+          <circle id="trackCar" r="2.4" class="track-car"/>
+        </svg>
+        <div class="tv-lap"><span>LAP TIME</span><b id="tvTimer">0:00.000</b></div>
+      </div>
+      <div class="tv-stats">
+        <div><small>LENGTH</small><b id="tvLen"></b></div>
+        <div><small>LAPS</small><b id="tvLaps"></b></div>
+        <div><small>CORNERS</small><b id="tvTurns"></b></div>
+        <div><small>FIRST GP</small><b id="tvFirst"></b></div>
+        <div><small>RACE DISTANCE</small><b id="tvDist"></b></div>
+        <div><small>TYPE</small><b id="tvType"></b></div>
+      </div>
+      <p class="tv-fact" id="tvFact"></p>
+      <p class="tv-rec"><small>LAP RECORD</small> <b id="tvRec"></b></p>
+      <button class="btn btn-red tv-drive" id="tvDrive">🏎 Drive this track</button>
+    </div>
+  </div>
+</section>
+
+<!-- ================= STRATEGY ================= -->
+<section id="strategy" class="section dark" data-label="Strategy">
+  <div class="sec-head reveal">
+    <span class="sec-num">06</span>
+    <h2>Become the <em>strategist</em></h2>
+    <p>Races are won on the pit wall. Plan a 57-lap race and beat the computer's optimal strategy.</p>
+  </div>
+  <div class="strat reveal">
+    <div class="strat-controls">
+      <div class="sc-row"><label>Stint 1 tyre</label><div class="seg" data-key="t1"></div></div>
+      <div class="sc-row"><label>Pit lap <b id="p1Val">20</b></label><input type="range" min="5" max="52" value="20" id="p1"></div>
+      <div class="sc-row"><label>Stint 2 tyre</label><div class="seg" data-key="t2"></div></div>
+      <div class="sc-row check"><label><input type="checkbox" id="twoStop"> Add a second stop</label></div>
+      <div class="sc-row two"><label>Pit lap 2 <b id="p2Val">40</b></label><input type="range" min="10" max="55" value="40" id="p2"></div>
+      <div class="sc-row two"><label>Stint 3 tyre</label><div class="seg" data-key="t3"></div></div>
+      <button class="btn btn-red" id="runStrat">▶ Simulate Race</button>
+      <div class="strat-result" id="stratResult"></div>
+    </div>
+    <div class="strat-chart">
+      <canvas id="stratCanvas"></canvas>
+      <div class="strat-legend"><span><i style="background:#FF2D2D"></i>Soft</span><span><i style="background:#FFD400"></i>Medium</span><span><i style="background:#F2F2F2"></i>Hard</span><span><i class="pitm"></i>Pit stop (~22 s)</span><span><i class="ghost"></i>Computer's best</span></div>
+    </div>
+  </div>
+  <div class="cards-3 strat-tips">
+    <div class="info-card reveal"><h3>The rule</h3><p>In a dry race you must use at least <b>two different compounds</b>. That forces at least one pit stop.</p></div>
+    <div class="info-card reveal"><h3>The trade-off</h3><p>A pit stop costs about 20–25 s. New tyres are faster, but is the gain worth the time lost?</p></div>
+    <div class="info-card reveal"><h3>Fuel effect</h3><p>Cars start heavy with fuel and get lighter, gaining about 0.05 s per lap. Lap times fall even as the tyres wear.</p></div>
+  </div>
+</section>
+
+<!-- ================= REACTION GAME ================= -->
+<section id="reaction" class="section" data-label="Reaction">
+  <div class="sec-head reveal">
+    <span class="sec-num">07</span>
+    <h2>Are you <em>F1 fast?</em></h2>
+    <p>F1 drivers react to the start lights in about 0.2 seconds. Click or press Space when the lights go out. Jump the start and you're penalised.</p>
+  </div>
+  <div class="react reveal" id="react">
+    <div class="gantry big" id="reactGantry">
+      <div class="light-col"><i></i><i></i></div><div class="light-col"><i></i><i></i></div><div class="light-col"><i></i><i></i></div><div class="light-col"><i></i><i></i></div><div class="light-col"><i></i><i></i></div>
+    </div>
+    <div class="react-msg" id="reactMsg">CLICK HERE TO START</div>
+    <div class="react-scores"><span>LAST <b id="rLast">—</b></span><span>BEST <b id="rBest">—</b></span><span>F1 AVG <b>0.200</b></span></div>
+  </div>
+</section>
+
+<!-- ================= HISTORY ================= -->
+<section id="history" class="section dark" data-label="History">
+  <div class="sec-head reveal">
+    <span class="sec-num">08</span>
+    <h2>75+ years of <em>legend</em></h2>
+    <p>Drag or scroll sideways through history.</p>
+  </div>
+  <div class="timeline" id="timeline"><div class="tl-track" id="tlTrack"></div></div>
+  <div class="sub-head reveal"><h3>The champions' club</h3><p>The most decorated drivers ever.</p></div>
+  <div class="legends" id="legends"></div>
+</section>
+
+<!-- ================= GLOSSARY ================= -->
+<section id="glossary" class="section" data-label="Glossary">
+  <div class="sec-head reveal">
+    <span class="sec-num">09</span>
+    <h2>Speak <em>paddock</em></h2>
+    <p>Every term you'll hear on the broadcast, from the basics to the technical ones.</p>
+  </div>
+  <div class="gl-search reveal"><input type="text" id="glSearch" placeholder="Search: undercut, porpoising, apex…"><span id="glCount"></span></div>
+  <div class="glossary" id="glossaryList"></div>
+</section>
+
+<!-- ================= QUIZ ================= -->
+<section id="quiz" class="section dark" data-label="Quiz">
+  <div class="sec-head reveal">
+    <span class="sec-num">10</span>
+    <h2>Chequered flag <em>quiz</em></h2>
+    <p>Test what you've learned, from easy questions to hard ones.</p>
+  </div>
+  <div class="quiz reveal" id="quizBox"></div>
+</section>
+
+<!-- ================= DRIVE (opens drive.html) ================= -->
+<section id="drive" class="section drive-cta" data-label="Drive">
+  <div class="sec-head reveal">
+    <span class="sec-kicker">FINISHED LEARNING?</span>
+    <h2>Take the <em>wheel</em></h2>
+    <p>Put it all into practice. Pick a circuit and a car, wait for the lights, and set a lap time in a full 3D simulator with real engine sounds.</p>
+  </div>
+  <a href="drive.html" class="drive-launch reveal magnetic">
+    <div class="dl-media">
+      <svg class="dl-car" viewBox="0 0 1000 300"><use href="#carSide"/></svg>
+      <div class="dl-lines"></div>
+    </div>
+    <div class="dl-text">
+      <small>3D LAP SIMULATOR</small>
+      <h3>24 circuits · 11 team cars</h3>
+      <ul>
+        <li>Monaco's harbour and tunnel, Suzuka's bridge, Singapore and Las Vegas at night</li>
+        <li>Real F1 engine recordings, no driving aids, battery boost and track limits</li>
+        <li>Keyboard on PC, touch buttons on phones</li>
+      </ul>
+      <span class="btn btn-red">Open the simulator <span>→</span></span>
+    </div>
+  </a>
+</section>
+
+</main>
+
+<footer>
+  <div class="ft-chequer"></div>
+  <div class="ft-inner">
+    <div class="logo">PIT<span>WALL</span></div>
+    <p>An unofficial fan-made learning project. Not affiliated with Formula 1, the FIA or any team. Team names are used for identification only. Figures reflect the 2026 regulations and results up to the end of the 2025 season.</p>
+    <p class="ft-credits">Driving-game audio: recordings by <a href="https://commons.wikimedia.org/wiki/User:Edvvc" target="_blank" rel="noopener">Edvvc (Ed Pond)</a> on Wikimedia Commons: <a href="https://commons.wikimedia.org/wiki/File:Red_Bull-Cosworth_RB1_(2005).ogg" target="_blank" rel="noopener">Red Bull RB1</a>, <a href="https://commons.wikimedia.org/wiki/File:Williams-Cosworth_FW32_(2010).ogg" target="_blank" rel="noopener">Williams FW32</a>, <a href="https://commons.wikimedia.org/wiki/File:Red-Bull-Cosworth-STR1-2006-David-Coulthard.ogg" target="_blank" rel="noopener">Toro Rosso STR1</a>, <a href="https://commons.wikimedia.org/wiki/File:F1-start-echoing-in-the-grounds-of-Goodwood-House.ogg" target="_blank" rel="noopener">Goodwood start</a>. Licensed <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a>, converted to MP3, then cut into loops and pitch-shifted in the browser.</p>
+    <p class="ft-credits">Driving-game car: <a href="https://sketchfab.com/3d-models/f1-2022-free-013c9e89d2244e37924031dfe4ccf4c3" target="_blank" rel="noopener">"F1 2022 {FREE!!}"</a> by <a href="https://sketchfab.com/3dblender_1" target="_blank" rel="noopener">3dblender_1</a> on Sketchfab, licensed <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Repainted in team colours, with the rear-wing flap split off and a driver helmet added.</p>
+    <a href="#hero" class="btn btn-ghost">Back to the grid ↑</a>
+    <p class="ft-keys">Press <kbd>?</kbd> for keyboard shortcuts</p>
+  </div>
+</footer>
+
+<!-- ================= SHARED CAR SVG ================= -->
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <linearGradient id="shadeGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity=".35"/>
+      <stop offset="0.45" stop-color="#fff" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000" stop-opacity=".55"/>
+    </linearGradient>
+    <linearGradient id="carbon" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a2a30"/><stop offset="1" stop-color="#0c0c10"/>
+    </linearGradient>
+    <radialGradient id="tyreGrad"><stop offset="0.6" stop-color="#1d1d22"/><stop offset="1" stop-color="#050507"/></radialGradient>
+    <g id="wheel">
+      <circle r="66" fill="url(#tyreGrad)"/>
+      <circle r="60" fill="none" stroke="var(--tyre, #FF2D2D)" stroke-width="3" opacity=".9"/>
+      <circle r="40" fill="#15151a" stroke="#333" stroke-width="2"/>
+      <g class="spokes" stroke="#4a4a52" stroke-width="5">
+        <line x1="-36" y1="0" x2="36" y2="0"/><line x1="0" y1="-36" x2="0" y2="36"/>
+        <line x1="-25" y1="-25" x2="25" y2="25"/><line x1="-25" y1="25" x2="25" y2="-25"/>
+      </g>
+      <circle r="9" fill="#bbb"/>
+    </g>
+    <g id="carSide">
+      <ellipse cx="500" cy="282" rx="470" ry="12" fill="#000" opacity=".45"/>
+      <!-- floor / plank -->
+      <path d="M150,252 L860,252 L880,240 L860,236 L140,240 Z" fill="url(#carbon)"/>
+      <!-- rear wing endplate + elements -->
+      <g class="rear-wing">
+        <path d="M880,85 L960,80 L962,232 L888,236 Z" fill="url(#carbon)"/>
+        <path class="rw-main" d="M868,102 L968,94 L968,116 L868,124 Z" fill="var(--car, #e10600)"/>
+        <path class="rw-flap" d="M872,78 L966,72 L966,90 L872,96 Z" fill="var(--car-2, #fff)"/>
+        <rect x="910" y="122" width="10" height="70" fill="#111"/>
+      </g>
+      <!-- main body -->
+      <path d="M60,236 L120,226 Q220,212 320,198 L405,180 Q430,150 470,140 L520,137 Q540,100 585,96 L622,98 Q650,112 690,150 L830,176 Q858,190 864,214 L866,240 L100,246 Z" fill="var(--car, #e10600)"/>
+      <path d="M60,236 L120,226 Q220,212 320,198 L405,180 Q430,150 470,140 L520,137 Q540,100 585,96 L622,98 Q650,112 690,150 L830,176 Q858,190 864,214 L866,240 L100,246 Z" fill="url(#shadeGrad)"/>
+      <!-- engine cover fin -->
+      <path d="M622,98 L760,160 L700,160 L640,120 Z" fill="var(--car-lo,#7a0300)" opacity=".6"/>
+      <!-- sidepod -->
+      <path d="M470,190 Q520,168 600,170 L780,190 L800,228 L470,232 Q455,210 470,190 Z" fill="var(--car-lo,#7a0300)" opacity=".55"/>
+      <path d="M478,196 Q520,180 560,182 L560,206 L480,212 Z" fill="#0a0a0d"/>
+      <!-- airbox -->
+      <path d="M560,108 Q575,92 600,96 L604,120 L566,124 Z" fill="#0a0a0d"/>
+      <!-- cockpit + driver -->
+      <path d="M440,162 Q470,138 520,140 L545,166 Z" fill="#0b0b0e"/>
+      <circle cx="488" cy="146" r="17" fill="var(--helmet,#ffd400)"/>
+      <path d="M476,143 L503,141 L503,150 L476,151 Z" fill="#111"/>
+      <!-- halo -->
+      <path d="M418,168 Q440,120 520,118 Q548,118 556,150" fill="none" stroke="#141418" stroke-width="7" stroke-linecap="round"/>
+      <!-- nose number stripe -->
+      <path d="M140,224 L330,198 L334,206 L146,232 Z" fill="var(--car-2,#fff)" opacity=".9"/>
+      <!-- front wing -->
+      <g class="front-wing">
+        <path d="M8,258 L178,258 L182,246 L20,248 Z" fill="url(#carbon)"/>
+        <path class="fw-flap" d="M14,246 L170,240 L174,232 L22,238 Z" fill="var(--car-2,#fff)"/>
+        <path d="M6,214 L30,212 L32,262 L4,262 Z" fill="url(#carbon)"/>
+      </g>
+      <!-- mirrors -->
+      <path d="M408,170 L392,154 L376,156 L372,166 Z" fill="#111"/>
+      <!-- wheels -->
+      <g transform="translate(205,214)"><use href="#wheel" class="wheel-spin"/></g>
+      <g transform="translate(785,214)"><use href="#wheel" class="wheel-spin"/></g>
+      <!-- brake glow -->
+      <circle cx="785" cy="214" r="30" class="brake-glow"/>
+      <circle cx="205" cy="214" r="30" class="brake-glow"/>
+    </g>
+  </defs>
+</svg>
+
+<!-- glossary tooltip + shortcuts overlay -->
+<div class="gl-tip" id="glTip" role="tooltip"><b></b><p></p></div>
+<div class="modal keys-modal" id="keysModal"><div class="modal-bg"></div><div class="modal-card keys-card">
+  <button class="mc-close" id="keysClose">✕</button>
+  <h3>Keyboard shortcuts</h3>
+  <dl>
+    <dt><kbd>J</kbd> <kbd>K</kbd></dt><dd>Next / previous section</dd>
+    <dt><kbd>H</kbd></dt><dd>Back to the top</dd>
+    <dt><kbd>/</kbd></dt><dd>Search the glossary</dd>
+    <dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Previous / next circuit (in Tracks)</dd>
+    <dt><kbd>D</kbd></dt><dd>Open the 3D Drive simulator</dd>
+    <dt><kbd>Space</kbd></dt><dd>Reaction test (when it is on screen)</dd>
+    <dt><kbd>Esc</kbd></dt><dd>Close a window</dd>
+  </dl>
+</div></div>
+
+<script src="js/data.js?v=13"></script>
+<script src="js/main.js?v=13"></script>
+</body>
+</html>
