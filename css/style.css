@@ -767,7 +767,7 @@ body.in-game, body.in-game .game button { cursor: default; }
 .game.mirror-on .g-lights { top: 206px; }
 .g-cue { position: absolute; top: 47%; left: 50%; transform: translate(-50%, -50%); padding: 6px 26px; border-radius: 10px; font-family: var(--display); font-weight: 900; font-size: 24px; letter-spacing: .25em; background: rgba(225,6,0,.85); color: #fff; box-shadow: 0 0 40px rgba(225,6,0,.6); opacity: 0; transition: opacity .12s; }
 .g-cue.show { opacity: 1; }
-.g-chal { display: none; position: absolute; top: 232px; left: 16px; max-width: 196px; padding: 8px 12px; border-radius: 12px; background: rgba(8,8,12,.72); backdrop-filter: blur(8px); border: 1px solid rgba(255,212,0,.45); font-size: 12px; line-height: 1.35; }
+.g-chal { display: none; position: absolute; top: 254px; left: 16px; max-width: 196px; padding: 8px 12px; border-radius: 12px; background: rgba(8,8,12,.72); backdrop-filter: blur(8px); border: 1px solid rgba(255,212,0,.45); font-size: 12px; line-height: 1.35; }
 .g-chal.show { display: block; }
 .g-coach { position: absolute; left: 16px; bottom: 22px; max-width: min(380px, 40vw); padding: 12px 16px; border-radius: 14px; background: rgba(8,8,12,.84); backdrop-filter: blur(8px); border: 1px solid rgba(39,244,210,.4); font-size: 13px; line-height: 1.45; opacity: 0; transform: translateY(10px); transition: .35s var(--ease); pointer-events: none; }
 .g-coach.show { opacity: 1; transform: none; }
@@ -847,6 +847,28 @@ body.in-game, body.in-game .game button { cursor: default; }
 .touch .g-coach { bottom: auto; top: calc(250px + var(--st)); left: calc(12px + var(--sl)); }
 .touch .gp-card { max-height: calc(100% - 24px); }
 .touch .g-panel { padding: var(--st) var(--sr) var(--sb) var(--sl); grid-template-rows: minmax(0, 1fr); }
+/* the tip box sits above the dash until there is room beside it */
+@media (max-width: 1240px) { .game:not(.touch) .g-coach { bottom: 212px; } }
+@media (max-width: 1240px) and (max-height: 620px) { .game:not(.touch) .g-coach { bottom: 22px; max-width: max(150px, calc(50vw - 240px)); } }
+.touch .g-chal.show ~ .g-coach { top: calc(334px + var(--st)); }
+/* narrow windows: map on the left, buttons and mirror stacked on the right, lap times in a row below */
+@media (max-width: 940px) {
+  .game .g-map-wrap canvas { width: 110px; height: 110px; }
+  .game .g-trackname { display: none; }
+  .game .g-mirror { top: calc(66px + var(--st, 0px)); left: auto; right: 16px; transform: none; width: 200px; height: 52px; }
+  .game .g-top, .game.mirror-on .g-top { top: calc(154px + var(--st, 0px)); }
+  .game .g-lights, .game.mirror-on .g-lights { top: calc(262px + var(--st, 0px)); }
+  .game .g-chal { top: calc(262px + var(--st, 0px)); max-width: min(360px, 70vw); }
+}
+@media (max-height: 620px) { .game .g-lights { padding: 8px 10px; gap: 6px; } .game .g-lights .light-col { zoom: .62; } }
+@media (max-width: 480px) {
+  .game .g-map-wrap canvas { width: 88px; height: 88px; }
+  .game .g-btns { gap: 5px; }
+  .game .g-btns button { padding: 8px 9px; }
+}
+/* the start lights take this space for a few seconds: the challenge note waits, the tip moves below */
+@media (max-width: 1100px) { .g-lights.show ~ .g-chal { visibility: hidden; } }
+.touch .g-lights.show ~ .g-coach { top: calc(404px + var(--st)); }
 @media (max-width: 760px), (max-height: 520px) {
   .touch .g-map-wrap { top: calc(8px + var(--st)); left: calc(8px + var(--sl)); padding: 4px; border-radius: 12px; }
   .touch .g-map-wrap canvas { width: 88px; height: 88px; }
@@ -885,19 +907,23 @@ body.in-game, body.in-game .game button { cursor: default; }
   .touch .g-mirror { top: calc(58px + var(--st)); left: auto; right: 8px; transform: none; width: 180px; height: 46px; }
   .touch .g-lights, .touch.mirror-on .g-lights { top: calc(200px + var(--st)); }
   .touch .g-dash { left: 12px; right: 12px; bottom: calc(140px + var(--sb)); }
-  .touch .g-chal { top: calc(190px + var(--st)); left: 12px; max-width: 70vw; }
+  .touch .g-chal { top: calc(196px + var(--st)); left: 12px; max-width: 70vw; }
   .touch .g-msg { font-size: 20px; padding: 0 12px; }
   .touch .g-coach { top: calc(222px + var(--st)); right: 12px; max-width: none; }
+  .touch .g-chal.show ~ .g-coach { top: calc(250px + var(--st)); }
+  .touch .g-lights.show ~ .g-coach { top: calc(304px + var(--st)); }
 }
 @media (max-height: 520px) and (orientation: landscape) {
   .game.touch { --pad: 66px; }
   .touch .g-top, .touch.mirror-on .g-top { top: calc(8px + var(--st)); left: calc(114px + var(--sl)); transform: none; gap: 4px; }
   .touch .g-sub { left: 0; transform: none; top: calc(100% + 5px); }
   .touch .g-mirror { top: calc(56px + var(--st)); left: auto; right: calc(8px + var(--sr)); transform: none; width: 186px; height: 44px; }
-  .touch .g-lights, .touch.mirror-on .g-lights { top: calc(80px + var(--st)); }
+  .touch .g-lights, .touch.mirror-on .g-lights { top: calc(87px + var(--st)); }
   .touch .g-dash { left: calc(166px + var(--sl)); right: calc(166px + var(--sr)); bottom: calc(8px + var(--sb)); }
   .touch .g-chal { top: calc(92px + var(--st)); left: calc(114px + var(--sl)); max-width: 40vw; }
   .touch .g-coach { top: calc(92px + var(--st)); left: calc(114px + var(--sl)); max-width: 52vw; }
+  .touch .g-chal.show ~ .g-coach { top: calc(146px + var(--st)); }
+  .touch .g-lights.show ~ .g-coach { top: calc(182px + var(--st)); }
   .touch .g-msg { font-size: 22px; }
 }
 @media (max-width: 700px) and (max-height: 520px) and (orientation: landscape) { .touch .g-top .g-box:nth-child(3) { display: none; } }
