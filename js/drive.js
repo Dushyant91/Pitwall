@@ -153,6 +153,26 @@ const R_MIN = 16;   // tightest centreline radius (m) the game will build
 /** the real outline (js/circuits.js) where there is one, else the hand-drawn map */
 const trackOutline = t => (window.PW_CIRCUITS && PW_CIRCUITS[t.id] ? PW_CIRCUITS[t.id].pts : t.pts);
 const lineCache = new Map();
+/** push apart sections of the lap that run closer together than `need` metres (never a crossing) */
+const SPREAD = { aze: 25 };
+function spreadLine(T, curve, need) {
+  const n = Math.round(curve.getLength() / 3), P = curve.getSpacedPoints(n).slice(0, n), far = Math.round(130 / 3);
+  for (let pass = 0; pass < 60; pass++) {
+    const dx = new Float32Array(n), dz = new Float32Array(n); let any = false;
+    const X = Float64Array.from(P, p => p.x), Z = Float64Array.from(P, p => p.z);
+    for (let i = 0; i < n; i++) {
+      let bd = need * need, bj = -1; const x = X[i], z = Z[i];
+      for (let k = far; k <= n - far; k++) { const j = i + k < n ? i + k : i + k - n, a = X[j] - x, b = Z[j] - z, d = a * a + b * b; if (d < bd) { bd = d; bj = j; } }
+      if (bj < 0) continue;
+      bd = Math.sqrt(bd);
+      const k = (need - bd) * .5 / Math.max(bd, .5); dx[i] = (P[i].x - P[bj].x) * k; dz[i] = (P[i].z - P[bj].z) * k; any = true;
+    }
+    if (!any) break;
+    const W = 14;                                             // ease the shift in and out along the road
+    for (let i = 0; i < n; i++) { let a = 0, b = 0, t = 0; for (let d = -W; d <= W; d++) { const w = 1 + Math.cos(Math.PI * d / (W + 1)), j = (i + d + n) % n; a += dx[j] * w; b += dz[j] * w; t += w; } P[i].x += a / t; P[i].z += b / t; }
+  }
+  return new T.CatmullRomCurve3(P, true, 'centripetal');
+}
 function buildLine(T, tr) {
   if (lineCache.has(tr.id)) return lineCache.get(tr.id);
   let raw = trackOutline(tr).map(([x, y]) => new T.Vector3(x - 50, 0, y - 50));
@@ -160,6 +180,7 @@ function buildLine(T, tr) {
   const S = tr.len * 1000 * SCALE / L0;
   raw = raw.map(p => p.multiplyScalar(S));
   let curve = new T.CatmullRomCurve3(raw, true, 'centripetal');
+  if (SPREAD[tr.id]) curve = spreadLine(T, curve, SPREAD[tr.id]);
   // open up corners tighter than R_MIN: at this scale the tightest real hairpins would fold the road over itself
   {
     const n = Math.round(curve.getLength() / 3);
@@ -796,7 +817,7 @@ class Game {
     sg.setAttribute('color', new T.Float32BufferAttribute(col, 3));
     const sky = new T.Mesh(sg, new T.MeshBasicMaterial({ vertexColors: true, side: T.BackSide, fog: false, depthWrite: false }));
     sc.add(sky); this.sky = sky;
-    if (this.night) { // stars
+    if (this.night && this.env.sky !== 'dusk') { // stars
       const sp = [];
       for (let i = 0; i < 1500; i++) {
         const th = Math.random() * Math.PI * 2, ph = Math.random() * Math.PI * .45;
@@ -807,17 +828,24 @@ class Game {
     }
     const gType = this.env.ground || (this.desert ? 'desert' : 'grass');
     const sandy = gType === 'desert' || gType === 'dunes';
-    const hemi = new T.HemisphereLight(P ? P.hemi[0] : this.night ? 0x6677aa : 0xe6f2ff, sandy ? 0x9a7b4f : gType === 'urban' ? 0x5c5e63 : 0x41622c, P ? P.hemi[1] : this.night ? .9 : 1.05);
+    const hemi = new T.HemisphereLight(P ? P.hemi[0] : this.night ? 0x6677aa : 0xe6f2ff, sandy ? 0xa8987c : gType === 'urban' ? 0x74767b : 0x74805f, P ? P.hemi[1] : this.night ? .9 : 1.05);
     sc.add(hemi);
     const sun = this.sun = new T.DirectionalLight(P ? P.sun : this.night ? 0xe8efff : 0xfff0d8, P ? P.sunI : this.night ? 2.0 : 2.8);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
-    const sh = sun.shadow.camera; sh.left = sh.bottom = -45; sh.right = sh.top = 45; sh.near = 1; sh.far = 300;
-    sun.shadow.bias = -0.0004;
+    // shadows reach well down the road; phones get a smaller, cheaper map
+    const big = matchMedia('(pointer: fine)').matches && this.renderer.capabilities.maxTextureSize >= 4096, half = this.shHalf = big && !this.night ? 125 : 85, res = big && !this.night ? 3072 : 2048;
+    this.shTexel = 2 * half / res;
+    sun.shadow.mapSize.set(res, res);
+    const sh = sun.shadow.camera; sh.left = sh.bottom = -half; sh.right = sh.top = half; sh.near = 1; sh.far = 620;
+    sun.shadow.bias = -0.0004; sun.shadow.normalBias = .05;
+    const D = this.sunDir = new T.Vector3(40, 90, 25).normalize();
+    this.sunR = new T.Vector3(0, 1, 0).cross(D).normalize(); this.sunU = D.clone().cross(this.sunR);
     sc.add(sun, sun.target);
     // ground
     const ground = this.tex(512, 512, (c, w, h) => {
-      if (gType === 'desert') this.noise(c, w, h, '#c9a56c', 26000, ['#b8925a', '#d8b680', '#a8844e', '#e0c08c']);
+      if (gType === 'desert' && this.env.sky === 'dusk') this.noise(c, w, h, '#e9dfcf', 26000, ['#ddd2bf', '#f3ebdd', '#d3c7b2', '#f8f2e6']);   // pale coral sand: the low sun warms it
+      else if (gType === 'desert') this.noise(c, w, h, '#c9a56c', 26000, ['#b8925a', '#d8b680', '#a8844e', '#e0c08c']);
       else if (gType === 'dunes') { this.noise(c, w, h, '#d9c69a', 22000, ['#cdb98a', '#e4d4ab', '#c2ad7c']); for (let i = 0; i < 900; i++) { c.fillStyle = Math.random() < .5 ? '#7d8a4a' : '#93a05a'; c.fillRect(Math.random() * w, Math.random() * h, 3, 3); } }
       else if (gType === 'dry') { this.noise(c, w, h, '#8d8f4e', 26000, ['#7f8344', '#a09a5c', '#6f7a3c', '#b0a46a']); }
       else if (gType === 'urban') {
@@ -826,10 +854,28 @@ class Game {
         for (let k = 0; k <= 8; k++) { c.beginPath(); c.moveTo(k * w / 8, 0); c.lineTo(k * w / 8, h); c.moveTo(0, k * h / 8); c.lineTo(w, k * h / 8); c.stroke(); }
       } else {
         this.noise(c, w, h, gType === 'park' ? '#467a2e' : '#3f6d2a', 26000, ['#36612a', '#4a7a32', '#335a24', '#56843a']);
-        c.fillStyle = 'rgba(255,255,255,.035)'; c.fillRect(0, 0, w, h / 2); // mowing stripes
       }
     }, gType === 'urban' ? 400 : 260, gType === 'urban' ? 400 : 260);
-    const gm = new T.Mesh(new T.PlaneGeometry(8000, 8000), new T.MeshStandardMaterial({ map: ground, roughness: 1, color: this.night ? (gType === 'urban' ? 0x3c4049 : 0x6a6a70) : 0xffffff }));
+    // night shading of the ground (world.js matches it): sand stays pale under the floodlights
+    this.groundTint = !this.night ? 0xffffff : this.env.sky === 'dusk' ? 0xcfdcf0 : gType === 'urban' ? 0x4a4e58 : sandy ? 0xb4aca2 : 0x6a6a70;
+    const gMat = new T.MeshStandardMaterial({ map: ground, roughness: 1, color: this.groundTint });
+    // broad patches of lighter and darker ground, so the texture never repeats visibly
+    const patch = this.tex(128, 128, (c, w, h) => {   // soft blotches that wrap at the edges
+      c.fillStyle = '#808080'; c.fillRect(0, 0, w, h);
+      for (let i = 0; i < 130; i++) {
+        const x = Math.random() * w, y = Math.random() * h, r = 6 + Math.random() * 20, v = Math.random() < .5 ? 0 : 255;
+        for (const ox of [-w, 0, w]) for (const oy of [-h, 0, h]) { const g = c.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, r); g.addColorStop(0, `rgba(${v},${v},${v},.34)`); g.addColorStop(1, `rgba(${v},${v},${v},0)`); c.fillStyle = g; c.fillRect(x + ox - r, y + oy - r, 2 * r, 2 * r); }
+      }
+    });
+    patch.colorSpace = T.NoColorSpace; patch.anisotropy = 1;
+    gMat.onBeforeCompile = s => {
+      s.uniforms.uPatch = { value: patch };
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vGW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGW = (modelMatrix * vec4(position, 1.)).xz;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vGW;\nuniform sampler2D uPatch;')
+        .replace('#include <map_fragment>', `#include <map_fragment>
+diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uPatch, vGW / 610.).r * .6 + texture2D(uPatch, vGW.yx / 143.).r * .4);`);
+    };
+    const gm = new T.Mesh(new T.PlaneGeometry(8000, 8000), gMat);
     gm.rotation.x = -Math.PI / 2; gm.position.y = -0.06; gm.receiveShadow = true;
     this.groundMesh = gm;
     sc.add(gm);
@@ -946,6 +992,19 @@ class Game {
     for (let i = 0; i < N; i++) if (py[i] > .25) this.wallOffA[i] = halfW + this.kerbW + 1.4;
     this.ty = new Float32Array(N);
     for (let i = 0; i < N; i++) this.ty[i] = pe[i] + py[i];
+    // where another part of the lap runs alongside, gravel, grass and barriers stop half-way: they never lie across its road
+    const base = halfW + this.kerbW + 1.2;
+    for (let i = 0; i < N; i++) for (const sg of [1, -1]) {
+      const s = sg > 0 ? 0 : 1, max = Math.min(this.wallOffA[i], this.wallIn[s][i]);
+      let near = Infinity;
+      const gx = Math.floor(px[i] / this.cell), gz = Math.floor(pz[i] / this.cell);
+      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const j of this.grid.get(`${gx + a},${gz + b}`) || []) {
+        if (cdist(i, j) * ds < 70 || Math.abs(this.ty[i] - this.ty[j]) > 5) continue;
+        const dx = px[j] - px[i], dz = pz[j] - pz[i], lat = (dx * this.nx[i] + dz * this.nz[i]) * sg, lon = Math.abs(dx * this.tx[i] + dz * this.tz[i]);
+        if (lat > 0 && lon < 6 && lat < near) near = lat;
+      }
+      if (near / 2 < max) this.wallIn[s][i] = Math.max(base, near / 2 - .2);
+    }
   }
   /** Monaco-style tunnel: the longest gentle bend on the sea side of the lap */
   pickTunnel() {
@@ -974,6 +1033,15 @@ class Game {
       }
     }
     return false;
+  }
+  /** is a box (centre x, z; turned by ry; half-sizes hx, hz) more than m metres from every centreline point? */
+  boxFree(x, z, ry, hx, hz, m) {
+    const { N, px, pz } = this, c = Math.cos(ry), s = Math.sin(ry);
+    for (let i = 0; i < N; i++) {
+      const dx = px[i] - x, dz = pz[i] - z, a = Math.max(0, Math.abs(dx * c - dz * s) - hx), b = Math.max(0, Math.abs(dx * s + dz * c) - hz);
+      if (a * a + b * b < m * m) return false;
+    }
+    return true;
   }
   heading(i) { return Math.atan2(this.tx[i], this.tz[i]); }
 
@@ -1044,6 +1112,17 @@ class Game {
     [[halfW + kerbW, i => this.wo(i, 1) - .5], [i => -this.wo(i, -1) + .5, -halfW - kerbW]].forEach(([a, b]) => {
       const m = new T.Mesh(this.flatRibbon(a, b, 0.01, runoff, null, 12), gravMat); m.receiveShadow = true; sc.add(m);
     });
+    // mown grass between the road and the barriers (the only place with mowing stripes)
+    if (!this.env.fence && /^(grass|park|dry)$/.test(this.env.ground || 'grass') && !this.desert) {
+      const dry = this.env.ground === 'dry';
+      const mown = this.tex(128, 256, (c, w, h) => {
+        this.noise(c, w, h, dry ? '#7f8a45' : '#4c8433', 5000, dry ? ['#74803d', '#8c9650', '#6b7838'] : ['#447a2d', '#568f3a', '#3e7029'], 2);
+        c.fillStyle = 'rgba(255,255,255,.09)'; c.fillRect(0, 0, w, h / 2);
+      });
+      const vm = new T.MeshStandardMaterial({ map: mown, roughness: 1, side: T.DoubleSide }), plainV = i => !runoff(i) && this.wallOffA[i] >= this.wallOff - .1;
+      const e = i => halfW + (km(i) ? kerbW : 0);
+      [[e, i => this.wo(i, 1) - .3], [i => -this.wo(i, -1) + .3, i => -e(i)]].forEach(([a, b]) => { const m = new T.Mesh(this.flatRibbon(a, b, .006, plainV, null, 26), vm); m.receiveShadow = true; sc.add(m); });
+    }
     // elevated sections and tunnel: tarmac run-off up to the wall
     const narrow = i => this.wallOffA[i] < this.wallOff - .1;
     const apron = new T.MeshStandardMaterial({ color: 0x5b5d63, roughness: .95, side: T.DoubleSide });
@@ -1062,8 +1141,12 @@ class Game {
         const x = this.px[i] + this.nx[i] * off(i), z = this.pz[i] + this.nz[i] * off(i);
         this.wallGap[si][i] = this.nearTrack(x, z, halfW + 5, i, 2, this.ty[i]) ? 1 : 0;
       }
-      const m = new T.Mesh(this.wallRibbon(off, 1.15, i => !this.wallGap[si][i], i => (street || narrow(i)) && Math.floor(i * ds / 15) % 3 ? concreteCol : wallCol(i), this.hilly ? 4 : false), wallMat);
+      const m = new T.Mesh(this.wallRibbon(off, 1.15, i => !this.wallGap[si][i], i => (street || narrow(i)) && Math.floor(i * ds / 15) % 3 ? concreteCol : wallCol(i)), wallMat);
       m.castShadow = true; m.receiveShadow = true; sc.add(m);
+      if (this.hilly) {
+        const bank = new T.Color(street ? 0x8b8c90 : /dunes|desert/.test(this.env.ground || '') ? 0xc2ad7c : this.env.ground === 'dry' ? 0x83874a : 0x47702f);
+        const b = new T.Mesh(this.wallRibbon(off, .02, i => !this.wallGap[si][i], () => bank, 4), new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: T.DoubleSide })); b.receiveShadow = true; sc.add(b);
+      }
     });
     this.initBridges();
     // start / finish line
@@ -1159,10 +1242,13 @@ class Game {
     });
     const concrete = new T.MeshStandardMaterial({ color: 0x9a9aa2, roughness: .9 });
     const crowdMat = new T.MeshStandardMaterial({ map: crowd, roughness: 1 });
-    const roofMat = new T.MeshStandardMaterial({ color: 0xeeeeee, roughness: .5, metalness: .3 });
+    const roofMat = new T.MeshStandardMaterial({ color: 0xeeeeee, roughness: .5, metalness: .1 });
+    const ceilMat = new T.MeshStandardMaterial({ color: 0xd4d7dc, roughness: .9, emissive: 0xb9bec6, emissiveIntensity: this.night ? .3 : .42 });   // underside: lit by the seats below, not green from the grass
+    const roofMats = [roofMat, roofMat, roofMat, ceilMat, roofMat, roofMat];
     const standAt = (i, side) => {
-      const off = side * (halfW + 17);
-      for (const d of [-5, 0, 5]) if (!clear((i + d + N) % N, off, halfW + 6) || !clear((i + d + N) % N, off + side * 14, halfW + 6)) return;
+      const off = side * (halfW + 17), mid = side * (halfW + 23.7), bx = this.px[i] + this.nx[i] * mid, bz = this.pz[i] + this.nz[i] * mid;
+      if (!this.boxFree(bx, bz, this.heading(i), 8.8, 16, halfW + 9)) return false;   // never over any part of the road
+      this.built.push([bx, bz, 17]);
       const g = new T.Group(), dir = -side; // local -X points away from track on the right side
       for (let t = 0; t < 5; t++) {
         const tier = new T.Mesh(new T.BoxGeometry(3.4, 1.4 + t * 1.5, 30), concrete);
@@ -1171,12 +1257,16 @@ class Game {
         fans.rotation.y = dir > 0 ? -Math.PI / 2 : Math.PI / 2;
         fans.position.set(dir * t * 3.2 - dir * 1.71, 1.4 + t * 1.5 + .55, 0); g.add(fans);
       }
-      const roof = new T.Mesh(new T.BoxGeometry(17, .3, 31), roofMat); roof.position.set(dir * 6.5, 12.5, 0); roof.castShadow = true; g.add(roof);
+      const roof = new T.Mesh(new T.BoxGeometry(17, .3, 31), roofMats); roof.position.set(dir * 6.5, 12.5, 0); roof.castShadow = true; g.add(roof);
       [-14, 14].forEach(z => { const p = new T.Mesh(new T.BoxGeometry(.4, 12.5, .4), roofMat); p.position.set(dir * 13.5, 6.25, z); g.add(p); });
       place(g, i, off);
+      return true;
     };
-    for (let s = 0; s < 5; s++) standAt((14 + s * 11) % N, 1);
-    for (let s = 0; s < 3; s++) standAt((N - 40 - s * 11) % N, 1);
+    this.built = [];                       // ground taken by stands and pits: world.js builds around it
+    if (!this.env.ownStands) {
+      let n = 0;
+      for (const d of [14, 25, 36, 47, 58, -40, -51, -62, -73, -84, -95]) if (n < 8 && standAt((d + N) % N, 1)) n++;
+    }
 
     /* pit building on the left */
     const garage = this.tex(1024, 128, (c, w, h) => {
@@ -1190,16 +1280,25 @@ class Game {
     });
     const pitMats = [0, 0, 0, 0, 0, 0].map(() => new T.MeshStandardMaterial({ color: 0xd9dbe0, roughness: .7 }));
     pitMats[1] = new T.MeshStandardMaterial({ map: garage, roughness: .7 });
-    const pitI = 20, pitOff = -(halfW + 24);
-    let pitOk = true;
-    for (const d of [-20, -10, 0, 10, 20]) if (!clear((pitI + d) % N, pitOff, halfW + 8)) pitOk = false;
-    if (pitOk) {
+    // the pit building goes on the straightest piece of the start straight that has room for all of it
+    const pitOff = -(halfW + 24);
+    let pitI = -1, pitL = 0;
+    for (const L of [110, 90, 70, 50]) {
+      for (const d of [20, 10, 0, -10, -20, -30, -40, -50, -60, -70, 30]) {
+        const i = (d + N) % N, o = -(halfW + 26.5);
+        if (this.boxFree(this.px[i] + this.nx[i] * o, this.pz[i] + this.nz[i] * o, this.heading(i), 12.5, L / 2 + 1, halfW + 9)) { pitI = i; pitL = L; break; }
+      }
+      if (pitI >= 0) break;
+    }
+    if (pitI >= 0) {
       const pit = new T.Group();
-      const b = new T.Mesh(new T.BoxGeometry(14, 8, 110), pitMats); b.position.set(7, 4, 0); b.castShadow = b.receiveShadow = true;
+      const b = new T.Mesh(new T.BoxGeometry(14, 8, pitL), pitMats); b.position.set(7, 4, 0); b.castShadow = b.receiveShadow = true;
       pit.add(b);
-      const lane = new T.Mesh(new T.PlaneGeometry(10, 110), new T.MeshStandardMaterial({ color: 0x5a5c62, roughness: .9 }));
+      const lane = new T.Mesh(new T.PlaneGeometry(10, pitL), new T.MeshStandardMaterial({ color: 0x5a5c62, roughness: .9 }));
       lane.rotation.x = -Math.PI / 2; lane.position.set(-5, .015, 0); lane.receiveShadow = true; pit.add(lane);
       place(pit, pitI, pitOff);
+      const h = this.heading(pitI);
+      for (let z = -pitL / 2; z <= pitL / 2; z += 12) this.built.push([this.px[pitI] + this.nx[pitI] * -(halfW + 27) + Math.sin(h) * z, this.pz[pitI] + this.nz[pitI] * -(halfW + 27) + Math.cos(h) * z, 13]);
     }
 
     /* 150 / 100 / 50 m braking boards before each real corner */
@@ -1211,7 +1310,7 @@ class Game {
     });
     const boardMats = { 150: boardTex('150'), 100: boardTex('100'), 50: boardTex('50') };
     const plain = new T.MeshStandardMaterial({ color: 0xeeeeee, roughness: .6 });
-    const boardG = new T.BoxGeometry(1.3, 1.7, .12);
+    const boardG = new T.BoxGeometry(1.3, 1.7, .12), postG = new T.BoxGeometry(.09, 1.9, .09), postM = new T.MeshStandardMaterial({ color: 0x6b7078, metalness: .5, roughness: .5 });
     // ideal speed profile: corner speed limits, then braking (backward) and traction (forward) passes
     const vp = new Float32Array(N);
     for (let i = 0; i < N; i++) { const d = Math.abs(this.k[i]) - .0023; vp[i] = d > 0 ? Math.min(92, Math.sqrt(9.81 * 1.7 / d)) : 92; }
@@ -1232,7 +1331,8 @@ class Game {
         if (!clear(bi, off, halfW + 2) || this.py[bi] > .25 || (this.tunnel && this.tunnel[bi])) return;
         const mats = [plain, plain, plain, plain, plain, new T.MeshStandardMaterial({ map: boardMats[d], roughness: .5 })];
         const b = new T.Mesh(boardG, mats); b.castShadow = true;
-        const g = new T.Group(); b.position.y = 1.25; g.add(b);
+        const g = new T.Group(); b.position.y = 1.45; g.add(b);
+        [-.5, .5].forEach(x => { const p = new T.Mesh(postG, postM); p.position.set(x, .7, .1); p.castShadow = true; g.add(p); });
         place(g, bi, off);
       });
     }
@@ -1268,6 +1368,7 @@ class Game {
         const x = this.px[i] + this.nx[i] * off, z = this.pz[i] + this.nz[i] * off;
         if (!this.nearTrack(x, z, halfW + 3, i, 30)) pts.push([x, z, i]);
       }
+      if (!this.env.floods) {   // Bahrain and Lusail have their own tall pylons (world.js)
       const poles = new T.InstancedMesh(new T.CylinderGeometry(.2, .3, 16, 6), new T.MeshStandardMaterial({ color: 0x44464e }), pts.length);
       const heads = new T.InstancedMesh(new T.BoxGeometry(2.6, .7, 1.2), new T.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff6dd, emissiveIntensity: 2.5 }), pts.length);
       pts.forEach(([x, z], i) => {
@@ -1275,6 +1376,7 @@ class Game {
         m.compose(v.set(x, 16.2, z), q, s); heads.setMatrixAt(i, m);
       });
       sc.add(poles, heads);
+      }
     }
     /* city skyline around street and night circuits (fallback without world.js) */
     if (!window.PW_WORLD && (this.night || /Street/.test(this.track.type))) {
@@ -1351,13 +1453,14 @@ class Game {
     const T = this.T, { N, px, pz, pe, bbox } = this, STEP = 8, PAD = 340, FADE = 290, NEAR = this.wallOff + 2;
     const x0 = bbox.minX - PAD, z0 = bbox.minZ - PAD;
     const W = Math.ceil((bbox.maxX - bbox.minX + 2 * PAD) / STEP) + 1, H = Math.ceil((bbox.maxZ - bbox.minZ + 2 * PAD) / STEP) + 1;
-    const D = new Float32Array(W * H).fill(1e9), Hn = new Float32Array(W * H), R = Math.ceil((FADE + 40) / STEP);
+    const D = new Float32Array(W * H).fill(1e9), Hn = new Float32Array(W * H), Lo = new Float32Array(W * H).fill(1e9), R = Math.ceil((FADE + 40) / STEP);
     // nearest road height and distance for every ground cell
     for (let i = 0; i < N; i += 2) {
       const gx = Math.round((px[i] - x0) / STEP), gz = Math.round((pz[i] - z0) / STEP);
       for (let b = Math.max(0, gz - R); b <= Math.min(H - 1, gz + R); b++) for (let a = Math.max(0, gx - R); a <= Math.min(W - 1, gx + R); a++) {
         const o = b * W + a, d = Math.hypot(x0 + a * STEP - px[i], z0 + b * STEP - pz[i]);
         if (d < D[o]) { D[o] = d; Hn[o] = pe[i]; }
+        if (d < 22 && pe[i] < Lo[o]) Lo[o] = pe[i];      // the lowest road nearby (hairpins on a slope)
       }
     }
     const sm = t => t * t * (3 - 2 * t);
@@ -1376,7 +1479,7 @@ class Game {
     // under the road, run-off and barriers: never above the road itself
     for (let o = 0; o < W * H; o++) {
       if (D[o] > NEAR + 10) continue;
-      const low = Math.min(F[o], Hn[o] - .3), w = clamp((D[o] - NEAR) / 10, 0, 1);
+      const low = Math.min(F[o], Hn[o] - .3, Lo[o] - .3), w = clamp((D[o] - NEAR) / 10, 0, 1);
       F[o] = lerp(low, F[o], w);
     }
     const hAt = this.groundAt = (x, z) => {
@@ -2576,8 +2679,10 @@ class Game {
     // brake lights; in the rain the rear light stays flashing, as the rules require
     this.rearLight.emissiveIntensity = (c.brk > .1 || this.state === 'grid' || this.wet) ? (Math.floor(performance.now() / 120) % 2 ? 4 : 0) : 0;
     // sun follows car so shadows stay crisp
-    this.sun.position.set(c.x + 40, cy + 90, c.z + 25);
-    this.sun.target.position.set(c.x, cy, c.z);
+    // (centred ahead of the car, and moved in whole shadow pixels so edges don't shimmer)
+    const st = this.sun.target.position.set(c.x + Math.sin(c.h) * this.shHalf * .5, cy, c.z + Math.cos(c.h) * this.shHalf * .5);
+    for (const ax of [this.sunR, this.sunU]) { const a = st.dot(ax); st.addScaledVector(ax, Math.round(a / this.shTexel) * this.shTexel - a); }
+    this.sun.position.copy(st).addScaledVector(this.sunDir, 300);
     // camera
     const cam = this.camera, f = 1 - Math.exp(-dt * 5);
     this.camH += wrapAng(c.h - this.camH) * (this.camSnap ? 1 : f);
