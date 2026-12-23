@@ -828,8 +828,8 @@ class Game {
     const T = this.T, host = $('#gCanvas');
     const r = this.renderer = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', logarithmicDepthBuffer: !LITE });   // big landscapes: no far-off flicker. Phones move the near plane instead (updateVisuals)
     // sharpest picture allowed; phones start lower, at whatever this phone last ran smoothly
-    this.maxPR = Math.min(devicePixelRatio || 1, LITE ? 1.5 : 1.75);
-    r.setPixelRatio(LITE ? clamp(+localStorage.getItem('pw-res') || 1.25, .75, this.maxPR) : this.maxPR);
+    this.maxPR = Math.min(devicePixelRatio || 1, LITE ? 2.25 : 1.75);
+    r.setPixelRatio(LITE ? clamp(+localStorage.getItem('pw-res2') || 1.75, Math.min(1, this.maxPR), this.maxPR) : this.maxPR);
     r.setSize(host.clientWidth, host.clientHeight, false);
     r.shadowMap.enabled = true;
     r.shadowMap.type = LITE ? T.PCFShadowMap : T.PCFSoftShadowMap;
@@ -907,8 +907,8 @@ class Game {
     sc.add(hemi);
     const sun = this.sun = new T.DirectionalLight(P ? P.sun : this.night ? 0xe8efff : 0xfff0d8, P ? P.sunI : this.night ? 2.0 : 2.8);
     sun.castShadow = true;
-    // shadows reach well down the road; phones get a smaller, cheaper map
-    const big = matchMedia('(pointer: fine)').matches && this.renderer.capabilities.maxTextureSize >= 4096, half = this.shHalf = big && !this.night ? 125 : 85, res = big && !this.night ? 3072 : big ? 2048 : 1024;
+    // shadows reach well down the road; phones get a smaller map, redrawn only now and then
+    const big = matchMedia('(pointer: fine)').matches && this.renderer.capabilities.maxTextureSize >= 4096, half = this.shHalf = big && !this.night ? 125 : 85, res = big && !this.night ? 3072 : 2048;
     this.shTexel = 2 * half / res;
     sun.shadow.mapSize.set(res, res);
     const sh = sun.shadow.camera; sh.left = sh.bottom = -half; sh.right = sh.top = half; sh.near = 1; sh.far = 620;
@@ -2105,7 +2105,7 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
     const map = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', Space: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ShiftLeft: 'boost', ShiftRight: 'boost', KeyE: 'boost' };
     const onKey = e => {
       const down = e.type === 'keydown';
-      if (map[e.code]) { this.keys[map[e.code]] = down; e.preventDefault(); }
+      if (map[e.code]) { this.steerAmt = 1; this.keys[map[e.code]] = down; e.preventDefault(); }
       if (!down || e.repeat) return;
       if (e.code === 'Escape') { if (this.photo) return this.exitPhoto(); if (this.replayMode) return this.exitReplay(); }
       if (this.photo || this.replayMode) return;
@@ -2126,29 +2126,49 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
     on(window, 'blur', away);
     on(document, 'visibilitychange', () => { if (document.hidden) away(); });
     // touch pedals and steering: each finger drives the button it is on, and can slide to the next one
-    const pad = $('#gTouch'), fingers = new Map();
+    const pad = $('#gTouch'), fingers = new Map(), pads = $$('[data-k]', pad);
+    const steers = b => b.dataset.k === 'left' || b.dataset.k === 'right';
     // BOOST also presses GAS, so one thumb can do both: hold it, or slide up from GAS
     const sync = () => {
       const held = new Set([...fingers.values()].map(b => b.dataset.k));
       if (held.has('boost')) held.add('up');
-      $$('[data-k]', pad).forEach(b => {
+      pads.forEach(b => {
         const on = held.has(b.dataset.k);
         if (on !== b.classList.contains('on')) { b.classList.toggle('on', on); this.keys[b.dataset.k] = on; }
       });
     };
-    on(pad, 'pointerdown', e => {
-      const b = e.target.closest('[data-k]'); if (!b) return;
+    this.releaseTouch = () => { fingers.clear(); sync(); };
+    /** the button under a finger, or the closest one if it landed just beside it */
+    const padAt = (x, y, slop) => {
+      let best = null, bd = slop;
+      pads.forEach(b => { const r = b.getBoundingClientRect(), d = Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom)); if (d <= bd) { bd = d; best = b; } });
+      return best;
+    };
+    // steering: the side of the middle picks the direction, the distance from it how much
+    // (gentle near the middle, full on the arrows)
+    const [cl, cr] = ['left', 'right'].map(k => pads.find(b => b.dataset.k === k));
+    const mid = b => { const r = b.getBoundingClientRect(); return (r.left + r.right) / 2; };
+    const steerTo = (id, x) => {
+      const a = mid(cl), z = mid(cr), m = (a + z) / 2;
+      this.steerAmt = .35 + .65 * clamp(Math.abs(x - m) / ((z - a) / 2 * .85), 0, 1);
+      fingers.set(id, x < m ? cl : cr); sync();
+    };
+    on(overlay, 'pointerdown', e => {
+      if (this.paused || this.photo || this.replayMode || e.target.closest('button:not([data-k]), a, input, .g-panel, .g-loading')) return;
+      const b = e.target.closest('[data-k]') || (e.pointerType === 'mouse' ? null : padAt(e.clientX, e.clientY, 26));
+      if (!b) return;
       e.preventDefault();
-      if (b.hasPointerCapture(e.pointerId)) b.releasePointerCapture(e.pointerId);
-      fingers.set(e.pointerId, b); sync();
+      if (e.target.hasPointerCapture(e.pointerId)) e.target.releasePointerCapture(e.pointerId);
+      if (steers(b)) steerTo(e.pointerId, e.clientX); else { fingers.set(e.pointerId, b); sync(); }
     });
     on(window, 'pointermove', e => {
       const cur = fingers.get(e.pointerId); if (!cur) return;
-      const hit = document.elementFromPoint(e.clientX, e.clientY), b = hit && hit.closest('#gTouch [data-k]');
+      if (steers(cur)) return steerTo(e.pointerId, e.clientX);
+      const b = padAt(e.clientX, e.clientY, 0);
       if (b && b !== cur && b.parentElement === cur.parentElement && !(cur.dataset.k === 'down' && b.dataset.k === 'boost')) { fingers.set(e.pointerId, b); sync(); }
     });
     ['pointerup', 'pointercancel'].forEach(ev => on(window, ev, e => { if (fingers.delete(e.pointerId)) sync(); }));
-    on(window, 'blur', () => { fingers.clear(); sync(); });
+    on(window, 'blur', this.releaseTouch);
     const tap = (el, fn) => onTap(el, fn, { signal: this.ac.signal });
     tap($('#gReset'), () => this.tryReset());
     tap($('#gBox'), () => this.callBox());
@@ -2282,6 +2302,7 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
     if (window.PW_Engine && PW_Engine.on && PW_Engine.nodes) PW_Engine.vol(0, .1);
     if (this.audio) this.audio.pause(this.paused);
     keepAwake(!this.paused);
+    if (this.paused && this.releaseTouch) this.releaseTouch();   // a thumb still down must not keep driving afterwards
     if (this.paused) this.pausePanel();
     else $('#gPanel').classList.remove('show');
   }
@@ -2616,22 +2637,26 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
   }
   /** keep the game smooth: less sharp when the frame rate sags, sharper again when there is room */
   tuneResolution(real) {
+    if (this.state === 'grid') return;      // the first frames after loading are always uneven
     this.perfT = (this.perfT || 0) + real; this.perfF = (this.perfF || 0) + 1;
     if (this.perfT < 1) return;
     const fps = this.perfF / this.perfT, r = this.renderer, pr = r.getPixelRatio();
     this.perfT = this.perfF = 0;
     let to = pr;
+    // phones: a sharp picture at 45 fps beats a blurry one at 60; below a pixel ratio of 1 only when it is really slow
+    const low = LITE ? 42 : 52, floor = LITE && fps > 28 ? 1 : .75;
+    this.perfBad = fps < low ? (this.perfBad || 0) + 1 : 0;
     const was = this.dropped; this.dropped = null;
     if (this.holdRes > 0) this.holdRes--;
     if (was && fps < was.fps * 1.06) { to = was.pr; this.prCap = 0; this.holdRes = 20; }   // less sharp did not make it smoother: put it back for a while
-    else if (fps < 52 && pr > .75 && !this.holdRes) { to = Math.max(.75, pr - .25); this.prCap = pr; this.perfOk = 0; this.dropped = { fps, pr }; }
-    else if (fps > 57) {   // go up only after ten smooth seconds, and never back to a sharpness that was too slow
+    else if (this.perfBad >= (LITE ? 2 : 1) && pr > floor && !this.holdRes) { to = Math.max(floor, pr - .25); this.perfBad = 0; this.prCap = pr; this.perfOk = 0; this.dropped = { fps, pr }; }
+    else if (fps > (LITE ? 54 : 57)) {   // go up only after ten smooth seconds, and never back to a sharpness that was too slow
       this.perfOk = (this.perfOk || 0) + 1;
       if (this.perfOk >= 10) { this.perfOk = 0; to = Math.min(pr + .125, this.maxPR, (this.prCap || 9) - .125); if (to < pr) to = pr; }
     } else this.perfOk = 0;
     if (Math.abs(to - pr) < .01) return;
     r.setPixelRatio(to); this.onResize();
-    if (LITE) localStorage.setItem('pw-res', to);
+    if (LITE) localStorage.setItem('pw-res2', to);
   }
   /** rear-view mirror: a second, small render looking backwards */
   renderMirror() {
@@ -2711,7 +2736,7 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
     }
     // ---- inputs
     let thrIn = racing && k.up ? 1 : 0, brkIn = racing && k.down ? 1 : (racing ? 0 : .35);
-    let steerIn = racing ? (k.left ? 1 : 0) - (k.right ? 1 : 0) : 0;
+    let steerIn = racing ? ((k.left ? 1 : 0) - (k.right ? 1 : 0)) * (this.steerAmt || 1) : 0;
     this.locate();
     const absLat = Math.abs(this.lat), i = this.idx;
     if (this.ai && racing) this.aiLap = true;
