@@ -75,25 +75,57 @@ function prepareCar(T, root) {
 const NIGHT = ['bhr', 'sau', 'sgp', 'lvg', 'qat', 'abu'];
 const DESERT = ['bhr', 'sau', 'qat', 'abu', 'lvg'];
 const SCALE = 0.62;               // tracks are built at 62% of real length for snappier laps
-const sel = JSON.parse(localStorage.getItem('pw-drive') || 'null') || { track: 0, team: 0, laps: 3, mode: 'rookie', cam: 0 };
+const sel = JSON.parse(localStorage.getItem('pw-drive') || 'null') || { track: 0, team: 0, laps: 3, mode: 'easy', aids: 'line', cam: 0 };
+const MODE_NAME = { easy: 'Easy', rookie: 'Rookie', pro: 'Pro' }, modeMu = m => m === 'pro' ? 1 : 1.12;   // extra grip outside Pro
+if (!sel.gfx) sel.gfx = 'auto';
 if (sel.ghost == null) sel.ghost = 1;
 if (!sel.tyre) sel.tyre = 'M';
 if (!sel.weather) sel.weather = 'dry';
 if (!sel.aids) sel.aids = 'off';
+if (sel.rivals == null) sel.rivals = LITE ? 3 : 5;
+if (!sel.steer) sel.steer = 'buttons';
+if (sel.vibe == null) sel.vibe = 1;
+
+/* ---------- graphics quality ----------
+   pr: sharpest picture (pixel ratio). log: extra depth precision, slow on basic
+   graphics chips. sparse: shadows drawn now and then, as on phones. */
+const GFX = {
+  low: { pr: .85, log: false, res: 1024, soft: false, sparse: true, coat: false, lights: 2, mirror: false, far: 18 },
+  medium: { pr: 1, log: false, res: 2048, soft: false, sparse: false, coat: false, lights: 2, mirror: true, far: 28 },
+  high: { pr: 1.75, log: true, res: 3072, soft: true, sparse: false, coat: true, lights: 4, mirror: true, far: 45 },
+};
+const GFX_PHONE = { low: 1, medium: 1.5, high: 2.25, auto: 2.25 };
+/** Auto on computers: what this one last ran smoothly, else a guess from the graphics chip */
+function autoGfx() {
+  const was = localStorage.getItem('pw-gfx-auto');
+  if (GFX[was]) return was;
+  let name = '';
+  try {
+    const gl = document.createElement('canvas').getContext('webgl'), x = gl.getExtension('WEBGL_debug_renderer_info');
+    name = String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+    const lose = gl.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext();
+  } catch (e) { /* no answer: assume a good one */ }
+  return /swiftshader|basic render|llvmpipe/i.test(name) ? 'low' : /intel(?!.*\barc\b)|radeon(\(tm\))? (vega|graphics)/i.test(name) ? 'medium' : 'high';
+}
+function gfxFor(want) {
+  if (LITE) return { ...GFX.low, level: want, mirror: true, pr: GFX_PHONE[want] || 2.25, res: 2048, far: 22 };
+  const level = GFX[want] ? want : autoGfx();
+  return { ...GFX[level], level };
+}
 
 /* ---------- tyres ----------
    grip: share of full dry grip, on a dry or a wet track. win: working
    temperature window (°C). wear: wear per second at moderate load.
    Inters and wets overheat and wear fast on a dry track. */
 const COMPOUNDS = {
-  S: { name: 'Soft', short: 'S', color: '#ff2d2d', dry: 1.045, wet: .55, win: [80, 105], wear: .0042, start: 75 },
-  M: { name: 'Medium', short: 'M', color: '#ffd400', dry: 1, wet: .55, win: [90, 115], wear: .0026, start: 82 },
-  H: { name: 'Hard', short: 'H', color: '#f2f2f2', dry: .965, wet: .52, win: [100, 125], wear: .0015, start: 90 },
+  S: { name: 'Soft', short: 'S', color: '#ff2d2d', dry: 1.045, wet: .55, win: [80, 105], wear: .0067, start: 75 },
+  M: { name: 'Medium', short: 'M', color: '#ffd400', dry: 1, wet: .55, win: [90, 115], wear: .0042, start: 82 },
+  H: { name: 'Hard', short: 'H', color: '#f2f2f2', dry: .965, wet: .52, win: [100, 125], wear: .0026, start: 90 },
   I: { name: 'Intermediate', short: 'I', color: '#2fd35a', dry: .86, wet: .84, win: [55, 85], wear: .0036, start: 50 },
   W: { name: 'Full wet', short: 'W', color: '#2f8cff', dry: .78, wet: .9, win: [45, 75], wear: .005, start: 45 },
 };
 const DRY_TYRES = ['S', 'M', 'H'];
-const PIT_LANE = 12;                  // seconds lost driving through the pit lane (62% scale)
+const PIT_LANE = 6.5;                 // seconds spent driving through the pit lane (62% scale); the clock runs through all of it
 const WET_REF = COMPOUNDS.W.wet;      // medal targets in the rain assume full wets
 
 /* ---------- ERS deployment modes (2026 cars: half the power is electric) ---------- */
@@ -128,7 +160,7 @@ const ELEV = {
 const CHALLENGES = [
   { id: 'ers', title: 'Energy saver', lesson: ['car', 'The Car: ERS'], desc: 'Finish a clean lap using less than half of the battery.',
     setup: { laps: 1 }, live: g => `Battery used ${Math.round(g.ersUsedLap * 100)}%`,
-    check: g => g.laps.some(l => l.valid && !l.ai && l.ers < .5) || 'No clean lap under 50% battery use' },
+    check: g => g.laps.some(l => l.valid && !l.pen && !l.ai && l.ers < .5) || 'No clean lap under 50% battery use' },
   { id: 'monaco', title: 'Barrier-free Monaco', lesson: ['tracks', 'Tracks'], desc: 'Three laps of Monaco without touching a wall.',
     setup: { track: 'mco', laps: 3 }, live: g => `Wall contacts ${g.wallHits}`,
     check: g => g.wallHits === 0 || `${g.wallHits} wall contact${g.wallHits > 1 ? 's' : ''}` },
@@ -137,13 +169,13 @@ const CHALLENGES = [
     check: g => [...g.compoundsUsed].filter(c => DRY_TYRES.includes(c)).length >= 2 || 'Only one dry compound used' },
   { id: 'rain', title: 'Rain master', lesson: ['tyres', 'Tyres'], desc: 'Set a clean lap at a wet Silverstone on intermediates or full wets.',
     setup: { track: 'gbr', laps: 3, weather: 'wet', tyre: 'I' }, live: g => `On ${COMPOUNDS[g.tyre.c].name}s`,
-    check: g => g.laps.some(l => l.valid && !l.ai && (l.tyre === 'I' || l.tyre === 'W')) || 'No clean lap on wet-weather tyres' },
+    check: g => g.laps.some(l => l.valid && !l.pen && !l.ai && (l.tyre === 'I' || l.tyre === 'W')) || 'No clean lap on wet-weather tyres' },
   { id: 'limits', title: 'Inside the lines', lesson: ['basics', 'Basics'], desc: 'Three laps at Spa with no track-limit warnings.',
     setup: { track: 'bel', laps: 3 }, live: g => `Track-limit warnings ${g.limits}`,
     check: g => g.limits === 0 || `${g.limits} track-limit warning${g.limits > 1 ? 's' : ''}` },
-  { id: 'whisper', title: 'Tyre whisperer', lesson: ['tyres', 'Tyres'], desc: 'Five laps on softs, no pit stop, with the tyres worn less than 60%.',
+  { id: 'whisper', title: 'Tyre whisperer', lesson: ['tyres', 'Tyres'], desc: 'Five laps on softs, no pit stop, with the tyres worn less than 90%.',
     setup: { laps: 5, tyre: 'S', weather: 'dry' }, live: g => `Tyre wear ${Math.round(g.tyre.wear * 100)}%`,
-    check: g => (g.pits === 0 && g.tyre.wear < .6) || (g.pits ? 'You pitted' : `Tyres ${Math.round(g.tyre.wear * 100)}% worn`) },
+    check: g => (g.pits === 0 && g.tyre.wear < .9) || (g.pits ? 'You pitted' : `Tyres ${Math.round(g.tyre.wear * 100)}% worn`) },
   { id: 'gold', title: 'Gold standard', lesson: ['quiz', 'Quiz'], desc: 'Win a gold medal on any circuit.',
     setup: {}, live: g => (g.raceMedal == null ? 'No medal yet' : `${MEDALS[g.raceMedal].icon} so far`),
     check: g => g.raceMedal === 0 || 'No gold medal this race' },
@@ -232,14 +264,15 @@ function buildLine(T, tr) {
 /* ---------- medals ----------
    The reference lap is a speed profile along the centreline with this game's
    own physics (corner grip, aero, traction, brakes; no battery boost), taking
-   corners at 88% of the grip limit. Fitted to the AI demo driver on all 24
-   circuits (real outlines): its laps land within about 1% of the reference
-   everywhere. So gold means beating the AI demo lap by about 2%, which takes
-   the boost and a good line; bronze is a tidy lap about 12% slower than the AI. */
+   corners at 88% of the grip limit. Checked against the AI demo driver on all
+   24 circuits: its laps land within about 3% of the reference. Gold means
+   beating the AI by a little, which takes the boost and a good line. Bronze is
+   set so that a keyboard player with ordinary reactions can reach it. */
+const EASY_F = [1.04, 1.12, 1.35];   // Easy: the car brakes itself and leaves a margin, so its medals are slower
 const MEDALS = [
-  { id: 'gold', name: 'Gold', icon: '🥇', f: .985, color: '#ffd400' },
-  { id: 'silver', name: 'Silver', icon: '🥈', f: 1.045, color: '#d8dde6' },
-  { id: 'bronze', name: 'Bronze', icon: '🥉', f: 1.13, color: '#e0915a' },
+  { id: 'gold', name: 'Gold', icon: '🥇', f: 1, color: '#ffd400' },
+  { id: 'silver', name: 'Silver', icon: '🥈', f: 1.09, color: '#d8dde6' },
+  { id: 'bronze', name: 'Bronze', icon: '🥉', f: 1.22, color: '#e0915a' },
 ];
 const CORNER_F = .88, CORNER_WIN = 4;   // corner speed factor; curvature taken as the max over ±4 points
 const GRID_BACK = 7;               // grid slot: this many centreline points behind the line
@@ -273,14 +306,17 @@ function idealLap(line, mu) {
   }
   return { fly, stand };
 }
+const HELP = [.3, .3];   // Easy: share of the steering done for you mid-road, and extra near the edge
+const STEER_OVER = 1.12;            // full lock asks for this much of the front tyres' grip
+const OFFS_MAX = 3;                 // run-offs in one lap before it is deleted
 const targetCache = new Map();
 /** medal lap times for a track, difficulty and weather: { fly: [gold, silver, bronze], stand: [...] } */
 function medalTargets(T, trIdx, mode, weather = 'dry') {
   const tr = TRACKS[trIdx], key = `${tr.id}|${mode}|${weather}`;
   if (!targetCache.has(key)) {
-    const mu = (mode === 'rookie' ? 1.12 : 1) * (weather === 'wet' ? WET_REF : 1);
-    const ideal = idealLap(buildLine(T, tr), mu), r = t => Math.ceil(t * 10) / 10;
-    targetCache.set(key, { fly: MEDALS.map(m => r(ideal.fly * m.f)), stand: MEDALS.map(m => r(ideal.stand * m.f)) });
+    const mu = modeMu(mode) * (weather === 'wet' ? WET_REF : 1);
+    const ideal = idealLap(buildLine(T, tr), mu), f = MEDALS.map((m, i) => mode === 'easy' ? EASY_F[i] : m.f), r = t => Math.ceil(t * 10) / 10;
+    targetCache.set(key, { fly: f.map(q => r(ideal.fly * q)), stand: f.map(q => r(ideal.stand * q)) });
   }
   return targetCache.get(key);
 }
@@ -359,11 +395,18 @@ $$('.ds-track').forEach(b => b.addEventListener('click', () => { sel.track = +b.
 $$('.ds-car').forEach(b => b.addEventListener('click', () => { sel.team = +b.dataset.i; syncSetup(); if (window.PW_Engine && PW_Engine.on) PW_Engine.rev('blip'); }));
 $$('.ds-seg').forEach(seg => $$('button', seg).forEach(b => b.addEventListener('click', () => {
   const k = seg.dataset.opt, v = b.dataset.v;
-  sel[k] = ['mode', 'tyre', 'weather', 'aids'].includes(k) ? v : +v;
+  sel[k] = ['mode', 'tyre', 'weather', 'aids', 'steer', 'gfx'].includes(k) ? v : +v;
+  if (k === 'steer' && v === 'tilt') askTilt();
+  if (k === 'mode' && v === 'easy' && sel.aids === 'off') sel.aids = 'line';
   if (k === 'weather') sel.tyre = v === 'wet' ? 'I' : (DRY_TYRES.includes(sel.tyre) ? sel.tyre : 'M');
   syncSetup();
 })));
 
+/** iPhones ask before a page may read the phone's tilt; it has to happen inside a tap */
+function askTilt() {
+  const D = window.DeviceOrientationEvent;
+  if (D && D.requestPermission) D.requestPermission().catch(() => {});
+}
 function syncSetup() {
   localStorage.setItem('pw-drive', JSON.stringify(sel));
   const t = TRACKS[sel.track], team = TEAMS[sel.team];
@@ -375,13 +418,15 @@ function syncSetup() {
   paintSvg($('#dspCar'), team);
   $('#dspTeam').textContent = team.full;
   $('#dspTrack').textContent = t.gp;
-  $('#dqTrack').textContent = `${t.gp} · ${team.name}`;
-  $('#dspMeta').textContent = `${t.circuit} · ${t.turns} corners · ${sel.laps} lap${sel.laps > 1 ? 's' : ''}${NIGHT.includes(t.id) ? ' · Night race' : ''}${sel.weather === 'wet' ? ' · Wet' : ''}${ELEV[t.id] ? ' · Hilly' : ''}`;
+  $('#dqTrack').textContent = `${t.gp} · ${sel.rivals ? `${sel.rivals + 1} cars` : 'Solo'}`;
+  $('#dspMeta').textContent = `${t.circuit} · ${t.turns} corners · ${sel.laps} lap${sel.laps > 1 ? 's' : ''}${sel.rivals ? ` · ${sel.rivals + 1} cars` : ' · Solo'}${NIGHT.includes(t.id) ? ' · Night race' : ''}${sel.weather === 'wet' ? ' · Wet' : ''}${ELEV[t.id] ? ' · Hilly' : ''}`;
   $('#dspBest').textContent = fmt(+localStorage.getItem(bestKey()) || null);
-  $('#dsModeNote').innerHTML = (sel.mode === 'rookie'
-    ? '<b>Rookie:</b> a little extra tyre grip to forgive mistakes. You still do all the braking and steering.'
+  $('#dsModeNote').innerHTML = (sel.mode === 'easy'
+    ? '<b>Easy:</b> the car brakes for corners and helps you steer. Hold the gas and guide it. Running wide costs no penalty.'
+    : sel.mode === 'rookie' ? '<b>Rookie:</b> a little extra tyre grip to forgive mistakes. You still do all the braking and steering.'
     : '<b>Pro:</b> real-world grip levels. Miss a braking point and you\'re in the gravel.')
-    + (sel.ghost ? ' <b>Ghost:</b> race a see-through copy of your best lap on this track.' : '')
+    + (sel.rivals ? ` <b>Opponents:</b> ${sel.rivals} cars race you for position. You start third.` : ' <b>Solo:</b> the track is all yours, no other cars.' + (sel.ghost ? ' <b>Ghost:</b> race a see-through copy of your best lap on this track.' : ''))
+    + (sel.laps >= 10 ? ' <b>10 laps:</b> long enough for a pit stop to pay off.' : '')
     + ` <b>${COMPOUNDS[sel.tyre].name} tyres:</b> ${{ S: 'most grip, wears fastest.', M: 'the all-rounder.', H: 'least grip, lasts longest.', I: 'for a damp or wet track; overheat in the dry.', W: 'for heavy rain; slow and overheating in the dry.' }[sel.tyre]}`
     + (sel.weather === 'wet' ? ' <b>Wet:</b> about half the grip on slicks. Use inters or wets.' : '')
     + (sel.aids !== 'off' ? ` <b>Aids:</b> a racing line coloured by braking${sel.aids === 'full' ? ', brake markers and a BRAKE cue' : ''}.` : '');
@@ -508,6 +553,10 @@ class GameAudio {
     const rHp = this.node(ctx.createBiquadFilter(), null); rHp.type = 'highpass'; rHp.frequency.value = 2400;
     this.gRain = this.node(ctx.createGain(), this.master); this.gRain.gain.value = 0; rHp.connect(this.gRain);
     this.loop(bank.noise, rHp);
+    // the nearest opponent
+    this.rivalPan = ctx.createStereoPanner ? this.node(ctx.createStereoPanner(), this.master) : this.master;
+    this.gRival = this.node(ctx.createGain(), this.rivalPan); this.gRival.gain.value = 0;
+    this.rival = this.loop(bank.high, this.gRival);
     this.setOn(gameSound);
   }
   node(n, to) { if (to) n.connect(to); this.nodes.push(n); return n; }
@@ -538,6 +587,9 @@ class GameAudio {
     this.gRumble.gain.setTargetAtTime(rough * clamp(st.v / 30, 0, 1), t, .04);
     this.rumbleLp.frequency.setTargetAtTime(st.surface === 'kerb' ? 90 + st.v * 1.5 : 160, t, .05);
     this.gGrid.gain.setTargetAtTime(st.state === 'grid' ? .5 : .06, t, .6);
+    const rv = st.rival;
+    this.gRival.gain.setTargetAtTime(rv ? rv.vol * .6 : 0, t, .08);
+    if (rv) { this.rival.playbackRate.setTargetAtTime(clamp(rv.rate, .4, 1.3), t, .08); if (this.rivalPan.pan) this.rivalPan.pan.setTargetAtTime(rv.pan, t, .08); }
     const wf = 900 + st.v * 42;
     this.whine.frequency.setTargetAtTime(wf, t, .05); this.wBp.frequency.setTargetAtTime(wf, t, .05);
     this.gWhine.gain.setTargetAtTime(st.deploy ? .05 + .04 * st.deploy : st.harvest ? .035 : 0, t, .08);
@@ -697,6 +749,7 @@ function renderChallenges() {
 }
 
 async function startGame(ai, chId = null) {
+  if (LITE && sel.steer === 'tilt') askTilt();
   const id = ++loadId, alive = () => id === loadId;
   lockZoom(true); markHist();
   if (game) { game.destroy(); game = null; }
@@ -725,6 +778,7 @@ async function startGame(ai, chId = null) {
     const cs = ch.setup;
     if (cs.track) opt.track = TRACKS.findIndex(t => t.id === cs.track);
     ['laps', 'weather', 'tyre'].forEach(k => { if (cs[k] != null) opt[k] = cs[k]; });
+    if (opt.mode === 'easy') opt.mode = 'rookie';        // challenges test your own braking and steering
     if (cs.weather === 'dry' && !DRY_TYRES.includes(opt.tyre)) opt.tyre = 'M';
   }
   let g = null;
@@ -773,7 +827,7 @@ class Game {
     this.team = TEAMS[opt.team];
     this.totalLaps = opt.laps;
     this.mode = opt.mode;
-    this.rookie = opt.mode === 'rookie';
+    this.easy = opt.mode === 'easy'; this.rookie = opt.mode !== 'pro';   // Easy has everything Rookie has, plus the driving help
     this.camMode = opt.cam;
     this.ghostOn = !!opt.ghost;
     this.ai = this.aiStart = !!opt.ai;
@@ -784,9 +838,12 @@ class Game {
     this.startTyre = COMPOUNDS[opt.tyre] ? opt.tyre : 'M';
     this.aids = opt.aids || 'off';
     this.challenge = opt.challenge || null;
+    this.rivalN = opt.ai || opt.challenge || !window.PW_RIVALS ? 0 : opt.rivals | 0;   // demo laps and challenges are driven alone
+    this.gridBack = GRID_BACK;
     this.mirrorOn = localStorage.getItem('pw-mirror') !== 'off' && matchMedia('(pointer: fine)').matches;
     this.env = (window.PW_WORLD && PW_WORLD.env(this.track.id)) || {};
     this.keys = {};
+    this.pad = { steer: 0, thr: 0, brk: 0, boost: false };
     this.timers = [];
   }
   /** Build the circuit in short steps so the loading screen stays alive. `alive()` turns false when the player cancels. */
@@ -805,6 +862,7 @@ class Game {
       () => { if (window.PW_WORLD) { try { this.world = PW_WORLD.build(this); } catch (e) { console.warn('World build failed:', e); } } },
       () => { if (this.hilly) { try { this.initTerrain(trackObjs); } catch (e) { console.warn('Terrain failed:', e); } } },
       () => { this.initWeather(); this.initNightLights(); this.initReplayCams(); this.initMinimap(); this.initContactShadow(); this.initSkids(); },
+      () => { if (this.rivalN) { try { this.rivals = new PW_RIVALS(this, this.rivalN, { vp: refProfile(this.line, modeMu(this.mode) * (this.wet ? WET_REF : 1)), acc: ACC, teams: TEAMS, lite: this.q.sparse, far: this.q.far }); } catch (e) { console.warn('Opponents unavailable:', e); } } },
       () => { if (LITE) { try { this.mergeStatic(); } catch (e) { console.warn('Scenery left unmerged:', e); } } },
     ];
     for (const step of steps) { step(); await breathe(); if (!alive()) return false; }
@@ -825,14 +883,14 @@ class Game {
 
   /* ---------------- renderer, sky, light ---------------- */
   initRenderer() {
-    const T = this.T, host = $('#gCanvas');
-    const r = this.renderer = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', logarithmicDepthBuffer: !LITE });   // big landscapes: no far-off flicker. Phones move the near plane instead (updateVisuals)
+    const T = this.T, host = $('#gCanvas'), q = this.q = gfxFor(this.opt.gfx);
+    const r = this.renderer = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', logarithmicDepthBuffer: q.log });   // big landscapes: no far-off flicker. Phones move the near plane instead (updateVisuals)
     // sharpest picture allowed; phones start lower, at whatever this phone last ran smoothly
-    this.maxPR = Math.min(devicePixelRatio || 1, LITE ? 1.5 : 1.75);
-    r.setPixelRatio(LITE ? clamp(+localStorage.getItem('pw-res') || 1.25, .75, this.maxPR) : this.maxPR);
+    this.maxPR = Math.min(devicePixelRatio || 1, q.pr);
+    r.setPixelRatio(LITE ? clamp(+localStorage.getItem('pw-res2') || 1.75, Math.min(1, this.maxPR), this.maxPR) : this.maxPR);
     r.setSize(host.clientWidth, host.clientHeight, false);
     r.shadowMap.enabled = true;
-    r.shadowMap.type = LITE ? T.PCFShadowMap : T.PCFSoftShadowMap;
+    r.shadowMap.type = q.soft ? T.PCFSoftShadowMap : T.PCFShadowMap;
     r.toneMapping = T.ACESFilmicToneMapping;
     r.toneMappingExposure = this.night ? 1.15 : 1.0;
     r.outputColorSpace = T.SRGBColorSpace;
@@ -903,12 +961,12 @@ class Game {
     }
     const gType = this.env.ground || (this.desert ? 'desert' : 'grass');
     const sandy = gType === 'desert' || gType === 'dunes';
-    const hemi = new T.HemisphereLight(P ? P.hemi[0] : this.night ? 0x6677aa : 0xe6f2ff, sandy ? 0xa8987c : gType === 'urban' ? 0x74767b : 0x74805f, P ? P.hemi[1] : this.night ? .9 : 1.05);
+    const hemi = new T.HemisphereLight(P ? P.hemi[0] : this.night ? 0x6677aa : 0xe6f2ff, sandy ? 0xa8987c : gType === 'urban' ? 0x74767b : 0x74805f, (P ? P.hemi[1] : this.night ? .9 : 1.05) * (gType === 'urban' && !this.night && !this.wet ? 1.75 : 1));   // tall buildings shade the whole street: more light from the sky
     sc.add(hemi);
     const sun = this.sun = new T.DirectionalLight(P ? P.sun : this.night ? 0xe8efff : 0xfff0d8, P ? P.sunI : this.night ? 2.0 : 2.8);
     sun.castShadow = true;
-    // shadows reach well down the road; phones get a smaller, cheaper map
-    const big = matchMedia('(pointer: fine)').matches && this.renderer.capabilities.maxTextureSize >= 4096, half = this.shHalf = big && !this.night ? 125 : 85, res = big && !this.night ? 3072 : big ? 2048 : 1024;
+    // shadows reach well down the road; phones get a smaller map, redrawn only now and then
+    const big = matchMedia('(pointer: fine)').matches && this.renderer.capabilities.maxTextureSize >= 4096, half = this.shHalf = big && !this.night ? 125 : 85, res = big && !this.night ? this.q.res : Math.min(2048, this.q.res);
     this.shTexel = 2 * half / res;
     sun.shadow.mapSize.set(res, res);
     const sh = sun.shadow.camera; sh.left = sh.bottom = -half; sh.right = sh.top = half; sh.near = 1; sh.far = 620;
@@ -1481,7 +1539,7 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
   /* ---------------- reference lap, corners and driving aids ---------------- */
   initAids() {
     const T = this.T, { N, ds, halfW, px, pz, nx, nz } = this;
-    const vp = this.refVp = refProfile(this.line, (this.rookie ? 1.12 : 1) * (this.wet ? WET_REF : 1));
+    const vp = this.refVp = refProfile(this.line, modeMu(this.mode) * (this.wet ? WET_REF : 1));
     // reference time to reach each point (the coach uses it before there is a ghost)
     const rt = this.refT = new Float32Array(N + 1);
     for (let i = 0; i < N; i++) rt[i + 1] = rt[i] + 2 * ds / (vp[i] + vp[(i + 1) % N]);
@@ -1674,7 +1732,7 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
       this.floods = [];
       for (let i = 0; i < this.N; i += 22) { const s = (i / 22) % 2 ? 1 : -1, o = s * (this.halfW + 4); this.floods.push([this.px[i] + this.nx[i] * o, this.pz[i] + this.nz[i] * o, i]); }
     }
-    this.nightLights = (LITE ? [0, 1] : [0, 1, 2, 3]).map(() => { const l = new this.T.PointLight(0xfff1dc, 480, 95, 1.5); this.scene.add(l); return l; });
+    this.nightLights = [0, 1, 2, 3].slice(0, this.q.lights).map(() => { const l = new this.T.PointLight(0xfff1dc, 480, 95, 1.5); this.scene.add(l); return l; });
   }
   tickNightLights() {
     if (!this.nightLights) return;
@@ -1701,6 +1759,7 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
     const T = this.T, team = this.team;
     const paint = new T.MeshStandardMaterial({ color: new T.Color(team.color), metalness: .45, roughness: .3 });
     const paint2 = new T.MeshStandardMaterial({ color: new T.Color(team.color2), metalness: .3, roughness: .35 });
+    this.paintMats = [paint, paint2];
     const carbon = new T.MeshStandardMaterial({ color: 0x111115, metalness: .35, roughness: .5 });
     const rubber = new T.MeshStandardMaterial({ color: 0x161616, roughness: .95 });
     const rimM = new T.MeshStandardMaterial({ color: 0x2b2b30, metalness: .85, roughness: .3 });
@@ -1774,9 +1833,10 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
   initModelCar() {
     const T = this.T, team = this.team, { parts } = this.carModel;
     // phones: plain paint without the second clear-coat layer
-    const Paint = LITE ? T.MeshStandardMaterial : T.MeshPhysicalMaterial, coat = (a, b) => LITE ? {} : { clearcoat: a, clearcoatRoughness: b };
+    const plain = !this.q.coat, Paint = plain ? T.MeshStandardMaterial : T.MeshPhysicalMaterial, coat = (a, b) => plain ? {} : { clearcoat: a, clearcoatRoughness: b };
     const paint = new Paint({ color: new T.Color(team.color), metalness: .35, roughness: .32, ...coat(.8, .15) });
     const paint2 = new Paint({ color: new T.Color(team.color2), metalness: .32, roughness: .35, ...coat(.6, .2) });
+    this.paintMats = [paint, paint2];
     const carbon = new T.MeshStandardMaterial({ color: 0x17171c, metalness: .45, roughness: .42 });
     this.rearLight = new T.MeshStandardMaterial({ color: 0x330000, emissive: 0xff1a1a, emissiveIntensity: 0 });
     const isBlack = m => m.color && m.color.r + m.color.g + m.color.b < .1;
@@ -1805,7 +1865,7 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
       const bb = new T.Box3(); list.forEach(p => bb.union(p.geo.boundingBox));
       const d = bb.max.y - bb.min.y, cyl = new T.CylinderGeometry(d / 2, d / 2, bb.max.x - bb.min.x, 20); cyl.rotateZ(Math.PI / 2);
       const cast = new T.Mesh(cyl, new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false })); cast.castShadow = true;
-      if (!LITE) pivot.add(cast);
+      if (!this.q.sparse) pivot.add(cast);
       return { pivot, spin: inner, front: c.z > 0 };
     });
     // steering wheel turns with your inputs
@@ -1885,7 +1945,7 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
     const m = this.contact = new T.Mesh(geo, new T.MeshBasicMaterial({ map, transparent: true, opacity: .95, depthWrite: false }));
     m.rotation.order = 'YXZ'; m.renderOrder = 1;
     this.scene.add(m);
-    if (LITE) { this.carGroup.traverse(o => { o.castShadow = false; }); this.renderer.shadowMap.autoUpdate = false; }
+    if (this.q.sparse) { this.carGroup.traverse(o => { o.castShadow = false; }); this.renderer.shadowMap.autoUpdate = false; }
   }
   /* ---------------- skid marks ---------------- */
   /** one mesh holds every mark; when it is full the oldest marks are reused */
@@ -1952,7 +2012,7 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
     sc.updateMatrixWorld(true);
     // find what moves, blinks or hides by letting the world run for a moment
     const look = m => m.color ? [m.color.getHex(), m.emissive ? m.emissive.getHex() : 0, m.emissiveIntensity, m.opacity, m.map && m.map.offset.x + m.map.offset.y].join() : '';
-    const list = [], skipObj = new Set([this.carGroup, this.ghostCar, this.contact, this.skids.mesh, this.sky, this.groundMesh]);
+    const list = [], skipObj = new Set([this.carGroup, this.ghostCar, this.contact, this.skids.mesh, this.sky, this.groundMesh, ...(this.rivals ? this.rivals.objects : [])]);
     const walk = o => { if (skipObj.has(o)) return; if (o.isMesh) list.push(o); o.children.forEach(walk); };
     sc.children.forEach(walk);
     const shown = o => { for (let q = o; q; q = q.parent) if (!q.visible) return false; return true; };
@@ -2016,7 +2076,7 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
   updateGhost() {
     const G = this.ghost, gm = this.ghostCar;
     gm.visible = false;
-    if (!G || !this.ghostOn || this.state !== 'race') return;
+    if (!G || !this.ghostOn || this.rivals || this.state !== 'race') return;      // with real opponents a ghost only gets in the way
     const f = (this.raceT - this.lapStart) * GHOST_HZ, i = Math.floor(f);
     if (i >= G.n - 1) return;                                  // the ghost has finished its lap
     const u = f - i, j = i + 1;
@@ -2091,6 +2151,11 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
     const c = this.mapCtx, s = c.canvas.width;
     c.clearRect(0, 0, s, s);
     c.drawImage(this.mapImg, 0, 0);
+    if (this.rivals) this.rivals.cars.forEach(r => {
+      if (r.gone || r.x == null) return;
+      const [a, b] = this.mapXY(r.x, r.z);
+      c.fillStyle = r.team.color; c.beginPath(); c.arc(a, b, 4.5, 0, 7); c.fill();
+    });
     const [x, y] = this.mapXY(this.car.x, this.car.z);
     c.fillStyle = this.team.color; c.shadowColor = this.team.color; c.shadowBlur = LITE ? 0 : 12;
     c.beginPath(); c.arc(x, y, 6, 0, 7); c.fill();
@@ -2105,7 +2170,7 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
     const map = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', Space: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ShiftLeft: 'boost', ShiftRight: 'boost', KeyE: 'boost' };
     const onKey = e => {
       const down = e.type === 'keydown';
-      if (map[e.code]) { this.keys[map[e.code]] = down; e.preventDefault(); }
+      if (map[e.code]) { this.steerAmt = 1; this.keys[map[e.code]] = down; e.preventDefault(); }
       if (!down || e.repeat) return;
       if (e.code === 'Escape') { if (this.photo) return this.exitPhoto(); if (this.replayMode) return this.exitReplay(); }
       if (this.photo || this.replayMode) return;
@@ -2126,29 +2191,49 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
     on(window, 'blur', away);
     on(document, 'visibilitychange', () => { if (document.hidden) away(); });
     // touch pedals and steering: each finger drives the button it is on, and can slide to the next one
-    const pad = $('#gTouch'), fingers = new Map();
+    const pad = $('#gTouch'), fingers = new Map(), pads = $$('[data-k]', pad);
+    const steers = b => b.dataset.k === 'left' || b.dataset.k === 'right';
     // BOOST also presses GAS, so one thumb can do both: hold it, or slide up from GAS
     const sync = () => {
       const held = new Set([...fingers.values()].map(b => b.dataset.k));
       if (held.has('boost')) held.add('up');
-      $$('[data-k]', pad).forEach(b => {
+      pads.forEach(b => {
         const on = held.has(b.dataset.k);
         if (on !== b.classList.contains('on')) { b.classList.toggle('on', on); this.keys[b.dataset.k] = on; }
       });
     };
-    on(pad, 'pointerdown', e => {
-      const b = e.target.closest('[data-k]'); if (!b) return;
+    this.releaseTouch = () => { fingers.clear(); sync(); };
+    /** the button under a finger, or the closest one if it landed just beside it */
+    const padAt = (x, y, slop) => {
+      let best = null, bd = slop;
+      pads.forEach(b => { const r = b.getBoundingClientRect(), d = Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom)); if (d <= bd) { bd = d; best = b; } });
+      return best;
+    };
+    // steering: the side of the middle picks the direction, the distance from it how much
+    // (gentle near the middle, full on the arrows)
+    const [cl, cr] = ['left', 'right'].map(k => pads.find(b => b.dataset.k === k));
+    const mid = b => { const r = b.getBoundingClientRect(); return (r.left + r.right) / 2; };
+    const steerTo = (id, x) => {
+      const a = mid(cl), z = mid(cr), m = (a + z) / 2;
+      this.steerAmt = .25 + .75 * clamp(Math.abs(x - m) / ((z - a) / 2 * .85), 0, 1);
+      fingers.set(id, x < m ? cl : cr); sync();
+    };
+    on(overlay, 'pointerdown', e => {
+      if (this.paused || this.photo || this.replayMode || e.target.closest('button:not([data-k]), a, input, .g-panel, .g-loading')) return;
+      const b = e.target.closest('[data-k]') || (e.pointerType === 'mouse' ? null : padAt(e.clientX, e.clientY, 26));
+      if (!b) return;
       e.preventDefault();
-      if (b.hasPointerCapture(e.pointerId)) b.releasePointerCapture(e.pointerId);
-      fingers.set(e.pointerId, b); sync();
+      if (e.target.hasPointerCapture(e.pointerId)) e.target.releasePointerCapture(e.pointerId);
+      if (steers(b)) steerTo(e.pointerId, e.clientX); else { fingers.set(e.pointerId, b); sync(); }
     });
     on(window, 'pointermove', e => {
       const cur = fingers.get(e.pointerId); if (!cur) return;
-      const hit = document.elementFromPoint(e.clientX, e.clientY), b = hit && hit.closest('#gTouch [data-k]');
+      if (steers(cur)) return steerTo(e.pointerId, e.clientX);
+      const b = padAt(e.clientX, e.clientY, 0);
       if (b && b !== cur && b.parentElement === cur.parentElement && !(cur.dataset.k === 'down' && b.dataset.k === 'boost')) { fingers.set(e.pointerId, b); sync(); }
     });
     ['pointerup', 'pointercancel'].forEach(ev => on(window, ev, e => { if (fingers.delete(e.pointerId)) sync(); }));
-    on(window, 'blur', () => { fingers.clear(); sync(); });
+    on(window, 'blur', this.releaseTouch);
     const tap = (el, fn) => onTap(el, fn, { signal: this.ac.signal });
     tap($('#gReset'), () => this.tryReset());
     tap($('#gBox'), () => this.callBox());
@@ -2180,6 +2265,53 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
     ['pointerup', 'pointercancel'].forEach(ev => on(cv, ev, e => pts.delete(e.pointerId)));
     on(cv, 'wheel', e => { if (this.photo) { e.preventDefault(); this.photo.dist = clamp(this.photo.dist * (1 + Math.sign(e.deltaY) * .1), 3, 60); } }, { passive: false });
     this.syncSoundBtn();
+    this.bindTilt(on);
+  }
+  /** rumble: the phone's motor and the gamepad's */
+  buzz(ms, k = .5) {
+    if (this.ai || this.opt.vibe === 0) return;
+    if (LITE && navigator.vibrate) { try { navigator.vibrate(ms); } catch (e) { /* not allowed yet */ } }
+    const gp = this.padOn && this.padDev, m = gp && gp.vibrationActuator;
+    if (m && m.playEffect) m.playEffect('dual-rumble', { duration: ms + 30, strongMagnitude: k, weakMagnitude: Math.min(1, k * 1.4) }).catch(() => {});
+  }
+  /** gamepad, standard layout: left stick, RT gas, LT brake, A boost, B box, X reset, Y camera, LB ERS mode, Start pause */
+  pollPad() {
+    const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(q => q && q.connected && q.mapping === 'standard') : null, p = this.pad;
+    this.padDev = gp;
+    if (!gp) { if (this.padOn) { this.padOn = false; Object.assign(p, { steer: 0, thr: 0, brk: 0, boost: false }); if (!this.paused && this.state !== 'done') this.togglePause(); } return; }
+    if (!this.padOn) { this.padOn = true; this.padWas = []; this.msg('GAMEPAD READY', '#3dff7a', 1100); }
+    const b = n => (gp.buttons[n] ? gp.buttons[n].value : 0), x = gp.axes[0] || 0, dead = .1;
+    const st = Math.abs(x) < dead ? 0 : (Math.abs(x) - dead) / (1 - dead);
+    p.steer = b(14) ? 1 : b(15) ? -1 : -Math.sign(x) * Math.pow(st, 1.4);          // finer near the middle
+    p.thr = b(7); p.brk = b(6); p.boost = b(0) > .5;
+    const hit = n => { const on = b(n) > .5, was = this.padWas[n]; this.padWas[n] = on; return on && !was; };
+    const pause = hit(9), box = hit(1), rst = hit(2), cam = hit(3), ers = hit(4);
+    if (pause) { if (this.photo) this.exitPhoto(); else if (this.replayMode) this.exitReplay(); else this.togglePause(); }
+    if (this.paused || this.photo || this.replayMode) return;
+    if (box) this.callBox(); if (rst) this.tryReset(); if (cam) this.cycleCam(); if (ers) this.cycleErs();
+  }
+  /** steering by tilting the phone: 0 when off or while a finger holds an arrow */
+  tiltSteer() {
+    if (!this.tiltOn || this.tilt == null) return 0;
+    const a = Math.abs(this.tilt) - 2;                         // degrees; 2 of dead zone, full lock at 26
+    return a <= 0 ? 0 : -Math.sign(this.tilt) * Math.pow(Math.min(1, a / 24), 1.2);
+  }
+  bindTilt(on) {
+    this.tiltOn = overlay.classList.contains('touch') && this.opt.steer === 'tilt';
+    overlay.classList.toggle('tilt', this.tiltOn);
+    if (!this.tiltOn) return;
+    on(window, 'deviceorientation', e => {
+      if (e.beta == null || e.gamma == null) return;
+      const b = e.beta * Math.PI / 180, g = e.gamma * Math.PI / 180, th = ((screen.orientation ? screen.orientation.angle : window.orientation) || 0) * Math.PI / 180;
+      // how far "down" points to the right-hand side of the screen
+      const r = Math.cos(b) * Math.sin(g) * Math.cos(th) + Math.sin(b) * Math.sin(th);
+      this.tilt = Math.asin(clamp(r, -1, 1)) * 180 / Math.PI;
+    });
+    this.later(() => {
+      if (this.tilt != null) return;
+      this.tiltOn = false; overlay.classList.remove('tilt');
+      this.coach('Tilt steering is not available here, so the arrow buttons are back.', 5000);
+    }, 2500);
   }
   toggleSound() {
     gameSound = !gameSound;
@@ -2203,6 +2335,7 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
     this.coach(m.tip, 2600);
   }
   toggleMirror() {
+    if (!this.q.mirror && !LITE) return this.msg('MIRROR IS OFF IN LOW GRAPHICS', '#ffd400', 1300);
     this.mirrorOn = !this.mirrorOn;
     localStorage.setItem('pw-mirror', this.mirrorOn ? 'on' : 'off');
     this.msg(this.mirrorOn ? 'MIRROR ON' : 'MIRROR OFF', '#fff', 700);
@@ -2236,7 +2369,8 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
     this.camH = this.car.h; this.camSnap = true;
     this.state = 'grid'; this.cd = 0; this.cdOut = 4.6 + Math.random() * 1.4;
     this.raceT = 0; this.lapStart = 0; this.lap = 1; this.laps = [];
-    this.halfway = false; this.lapInvalid = false; this.offTrack = false; this.limits = 0;
+    this.halfway = false; this.lapInvalid = false; this.offTrack = null; this.limits = 0; this.offs = 0; this.lapPen = 0; this.penTotal = 0;
+    this.rev = false; this.revT = 0; this.noHit = 0; this.kerbT = 0; this.tow = 0; this.maxSteer = .5;
     this.jump = false; this.penalty = 0; this.topSpeed = 0; this.shake = 0; this.wallHit = false;
     this.best = +localStorage.getItem(`pw-best-${this.track.id}`) || null;
     this.rec = []; this.raceMedal = null; this.deltaT = 0;
@@ -2268,13 +2402,19 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
     $('#gChal').classList.toggle('show', !!ch);
     this.msg(this.ai ? `AI DEMO LAP · ${overlay.classList.contains('touch') ? 'TOUCH A PEDAL' : 'PRESS ANY ARROW'} TO TAKE OVER` : ch ? `CHALLENGE · ${ch.title.toUpperCase()}` : 'GET READY', '#fff', this.ai ? 2600 : 1800);
     if (ch && !this.ai) this.coach(ch.desc, 5000);
+    if (this.rivals) this.rivals.reset();
+    $('#gPosBox').classList.toggle('show', !!this.rivals);
+    overlay.classList.toggle('racing', !!this.rivals);
   }
   respawn() {
     const i = this.idx, c = this.car;
+    this.endOff();
     c.x = this.px[i]; c.z = this.pz[i]; c.h = this.heading(i); c.v = 0; c.steer = 0; c.beta = 0;
-    this.spinning = false;
-    this.camSnap = true; this.lapInvalid = true;
-    this.msg('CAR RESET · LAP INVALID', '#ffd400', 1500);
+    this.spinning = this.rev = false; this.revT = 0; this.noHit = 2.5;
+    this.camSnap = true;
+    if (this.easy) return this.msg('CAR RESET', '#ffd400', 1200);
+    this.addPen(3);
+    this.msg('CAR RESET · +3 s', '#ffd400', 1500);
   }
   togglePause() {
     if (this.state === 'done' || this.replayMode || this.photo || (this.ctxLost && this.paused)) return;
@@ -2282,6 +2422,7 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
     if (window.PW_Engine && PW_Engine.on && PW_Engine.nodes) PW_Engine.vol(0, .1);
     if (this.audio) this.audio.pause(this.paused);
     keepAwake(!this.paused);
+    if (this.paused && this.releaseTouch) this.releaseTouch();   // a thumb still down must not keep driving afterwards
     if (this.paused) this.pausePanel();
     else $('#gPanel').classList.remove('show');
   }
@@ -2315,7 +2456,7 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
   }
   msg(text, color = '#fff', ms = 1600) {
     const el = $('#gMsg');
-    el.textContent = text; el.style.color = color;
+    el.textContent = text; el.style.color = color; el.classList.toggle('long', text.length > 22);
     el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
     clearTimeout(this.msgT);
     this.msgT = setTimeout(() => el.classList.remove('show'), ms);
@@ -2388,15 +2529,18 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
   completeLap() {
     let t = this.raceT - this.lapStart + this.lapExtra;
     if (this.lap === 1 && this.penalty) t += this.penalty;
+    t += this.lapPen;
     const valid = !this.lapInvalid, ai = this.aiLap, pitLap = this.lapPit;
-    const lap = { t, valid, ai, tyre: this.tyre.c, ers: this.ersUsedLap, pit: pitLap };
+    const lap = { t, valid, ai, tyre: this.tyre.c, ers: this.ersUsedLap, pit: pitLap, pen: this.lapPen };
     this.laps.push(lap);
     $('#gLast').textContent = fmt(t) + (valid ? '' : ' ✗');
     let pb = false;
     const vsGhost = this.ghost && !ai ? t - this.ghost.t : null;
     // coaching: before this lap can replace the ghost it is compared with
     if (!ai && !pitLap) {
-      const a = this.analyzeLap(), worst = a.tips.find(x => x.loss > .08);
+      const a = this.analyzeLap();
+      if (this.easy) a.tips = a.tips.filter(x => x.inc).map(x => ({ ...x, late: null }));   // the car does the braking: only talk about mistakes
+      const worst = a.tips.find(x => x.loss > .08);
       lap.coach = a.tips.slice(0, 3).filter(x => x.loss > .05).map(x => this.tipText(x, a.ref));
       if (worst) this.later(() => this.coach(`🎧 Coach: ${this.tipText(worst, a.ref)}`, 6500), 2200);
     }
@@ -2406,7 +2550,7 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
       $('#gBest').textContent = fmt(t);
     }
     // your fastest clean lap becomes the ghost (and the reference for the delta)
-    if (valid && !ai && !pitLap && (!this.ghost || t < this.ghost.t)) this.saveGhost(t);
+    if (valid && !ai && !pitLap && !lap.pen && (!this.ghost || t < this.ghost.t)) this.saveGhost(t);   // a ghost must have driven the time it shows
     // medals
     let medal = null, newMedal = false;
     if (valid && !ai && !pitLap) {
@@ -2423,7 +2567,7 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
     const col = !valid ? '#ff5a50' : newMedal ? MEDALS[medal].color : pb ? '#b48cff' : '#3dff7a';
     this.msg(`LAP ${this.lap} · ${fmt(t)}${dTxt}${tag}`, col, 2600);
     if (window.PW_Engine && PW_Engine.on) PW_Engine.rev('blip');
-    this.lapStart = this.raceT; this.lapInvalid = false; this.aiLap = this.ai;
+    this.lapStart = this.raceT; this.lapInvalid = false; this.lapPen = 0; this.offs = 0; this.aiLap = this.ai;
     this.rec = []; this.ersUsedLap = 0; this.lapExtra = 0; this.lapPit = false;
     this.newLapLog();
     if (this.lap >= this.totalLaps) return this.finish();
@@ -2435,8 +2579,8 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
   startPit() {
     const nose = this.dmg.L + this.dmg.R > .05;
     const stop = 2.2 + Math.random() * .6 + (nose ? 3.5 : 0);
-    this.pitStop = { t: stop, total: stop, c: this.boxReq, nose };
-    this.lapExtra = PIT_LANE;                 // time lost driving down the pit lane
+    this.pitStop = { t: stop + PIT_LANE, total: stop, c: this.boxReq, nose };
+    this.rev = false;
     this.lapPit = true; this.pits++;
     this.boxReq = null;
     this.msg(`PIT STOP · ${COMPOUNDS[this.pitStop.c].name.toUpperCase()}${nose ? ' + NEW NOSE' : ''}`, COMPOUNDS[this.pitStop.c].color, 1800);
@@ -2447,8 +2591,8 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
     this.compoundsUsed.add(p.c);
     if (p.nose) { this.dmg = { L: 0, R: 0 }; this.wingGone = false; if (this.fWing) { this.fWing.visible = true; this.fWing.rotation.set(0, 0, 0); } }
     this.msg(`GO GO GO · ${p.total.toFixed(1)} s STOP`, '#3dff7a', 1400);
-    this.coach(`Pit stop: ${p.total.toFixed(1)} s stationary plus ${PIT_LANE} s in the pit lane, added to this lap. Fresh ${COMPOUNDS[p.c].name}s start cold: build temperature before you push.`, 6000);
-    this.pitStop = null;
+    this.coach(`Pit stop: ${p.total.toFixed(1)} s stationary plus ${PIT_LANE} s in the pit lane. Fresh ${COMPOUNDS[p.c].name}s start cold: build temperature before you push.`, 6000);
+    this.pitStop = null; this.noHit = 2.5;
   }
   finish() {
     this.state = 'done';
@@ -2456,7 +2600,7 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
     const validLaps = this.laps.filter(l => l.valid && !l.pit), bestLap = validLaps.length ? Math.min(...validLaps.map(l => l.t)) : null;
     const total = this.laps.reduce((a, l) => a + l.t, 0);
     const avg = (this.L * this.laps.length) / total * 3.6;
-    const status = l => l.ai ? 'AI driven' : l.pit ? `🔧 pit stop · ${COMPOUNDS[l.tyre].name}s` : l.valid ? (l.medal != null ? MEDALS[l.medal].icon : '✓') : '✗ deleted';
+    const status = l => l.ai ? 'AI driven' : l.pit ? `🔧 pit stop · ${COMPOUNDS[l.tyre].name}s` : l.valid ? (l.medal != null ? MEDALS[l.medal].icon : '✓') + (l.pen ? ` +${l.pen}s` : '') : '✗ deleted';
     const rows = this.laps.map((l, i) => `<tr class="${l.t === bestLap ? 'best' : ''}"><td>Lap ${i + 1} <span class="gp-tyre" style="--tc:${COMPOUNDS[l.tyre].color}">${COMPOUNDS[l.tyre].short}</span></td><td>${fmt(l.t)}</td><td>${status(l)}</td></tr>`).join('');
     const rm = this.raceMedal, tg = this.targets;
     const medals = `
@@ -2466,6 +2610,10 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
         <small>${rm === 0 ? 'Top of the timesheet. Can you go even faster?' : rm != null ? `Next: ${MEDALS[rm - 1].icon} ${fmt(tg.fly[rm - 1])} on a flying lap` : `Bronze needs ${fmt(tg.fly[2])} on a flying lap (${fmt(tg.stand[2])} on lap 1)`}</small></div>
       </div>
       <div class="gp-targets">${MEDALS.map((m, r) => `<span class="${rm != null && rm <= r ? 'won' : ''}" style="--mc:${m.color}"><small>${m.name}</small>${m.icon} ${fmt(tg.fly[r])}</span>`).join('')}</div>`;
+    // where you finished
+    const R = this.rivals && this.rivals.result();
+    const nth = n => n + (n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th');
+    const order = R ? `<table class="gp-table gp-order">${R.list.map((q, i) => `<tr class="${q.you ? 'you' : ''}"><td><i style="--tc:${q.team.color}"></i>P${i + 1} ${q.team.name}${q.you ? ' (you)' : ''}</td><td>${i ? `+${(q.t - R.list[0].t).toFixed(1)} s` : fmt(q.t)}</td></tr>`).join('')}</table>` : '';
     // challenge
     let chal = '';
     const ch = this.challenge;
@@ -2479,14 +2627,16 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
     const coachHtml = tips.length ? `<div class="gp-coach"><b>🎧 Coach</b><ul>${tips.map(t => `<li>${t}</li>`).join('')}</ul></div>` : '';
     const notes = [
       this.penalty ? `⚠ Jump start: +${this.penalty}s added to lap 1.` : '',
+      this.penTotal ? `⚠ Time penalties: +${this.penTotal}s (1 s for running off, 3 s for a reset). These laps don't become your ghost.` : '',
       this.pits ? `🔧 ${this.pits} pit stop${this.pits > 1 ? 's' : ''}: pit laps don't count for medals, best laps or the ghost.` : '',
       this.wet ? '🌧 Wet race: medal targets assume full wet tyres; wet laps get their own ghost.' : '',
     ].filter(Boolean).map(n => `<p class="gp-note">${n}</p>`).join('');
     this.later(() => this.panel(`
       <div class="gp-flag"></div>
-      <h3>CHEQUERED FLAG</h3>
-      <p>${this.track.gp} · ${this.team.full} · ${this.rookie ? 'Rookie' : 'Pro'}${this.wet ? ' · Wet' : ''}</p>
+      <h3>${R ? (R.pos === 1 ? '🏆 YOU WON' : `YOU FINISHED ${nth(R.pos).toUpperCase()}`) : 'CHEQUERED FLAG'}</h3>
+      <p>${this.track.gp} · ${this.team.full} · ${MODE_NAME[this.mode]}${this.wet ? ' · Wet' : ''}</p>
       ${chal}
+      ${order}
       ${human.length ? medals : ''}
       <table class="gp-table">${rows}</table>
       ${coachHtml}
@@ -2509,6 +2659,7 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
     if (B.length < 2) return;
     this.liveCar = this.car; this.liveIdx = [this.idx, this.prevIdx];
     this.car = { ...this.car };
+    if (this.rivals) this.rivals.save();
     const t0 = B[0].t, t1 = B[B.length - 1].t;
     this.replayMode = { t: clamp(from, t0, t1), t0, t1, speed: 1, playing: true, cam: 0, tv: null, back: this.state === 'done' ? 'done' : 'pause' };
     $('#gPanel').classList.remove('show');
@@ -2520,6 +2671,7 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
     const r = this.replayMode; if (!r) return;
     this.replayMode = null;
     this.car = this.liveCar; [this.idx, this.prevIdx] = this.liveIdx;
+    if (this.rivals) this.rivals.restore();
     overlay.classList.remove('replaying');
     this.camSnap = true;
     if (silent) return;
@@ -2549,6 +2701,7 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
     const a = B[lo], b = B[hi], u = b.t > a.t ? clamp((r.t - a.t) / (b.t - a.t), 0, 1) : 0, c = this.car;
     c.x = lerp(a.x, b.x, u); c.z = lerp(a.z, b.z, u); c.h = a.h + wrapAng(b.h - a.h) * u;
     c.v = lerp(a.v, b.v, u); c.steer = lerp(a.st, b.st, u); c.brk = lerp(a.br, b.br, u); c.thr = lerp(a.th, b.th, u); c.beta = 0;
+    if (this.rivals && a.rv) this.rivals.show(a.rv, b.rv, u, b.t - a.t);
     this.locate();
     this.straightMode = c.v > 45 && c.thr > .9 && Math.abs(c.steer) < .12 && c.brk < .05;
     this.rpm = clamp(10600 + (c.v % 11) / 11 * 4400, 4000, 15000);
@@ -2559,7 +2712,7 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
     if (this.replayAcc < 1 / 30 || this.replayBuf.length > 30 * 60 * 15) return;
     this.replayAcc = 0;
     const c = this.car;
-    this.replayBuf.push({ t: this.raceT, x: c.x, z: c.z, h: c.h, v: c.v, st: c.steer, br: c.brk, th: c.thr });
+    this.replayBuf.push({ t: this.raceT, x: c.x, z: c.z, h: c.h, v: c.v, st: c.steer, br: c.brk, th: c.thr, rv: this.rivals ? this.rivals.snap() : null });
   }
 
   /* ---------------- photo mode ---------------- */
@@ -2604,6 +2757,8 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
     const view = still ? `${this.host.clientWidth}x${this.host.clientHeight}` : '';
     if (view !== this.stillView) { this.stillView = view; this.stillN = 0; }
     if (still && ++this.stillN > 3) { this.perfT = this.perfF = 0; return; }
+    this.pollPad();
+    if (this.dead) return;
     if (this.replayMode) this.tickReplay(dt);
     else if (!this.paused) {
       const steps = 2;
@@ -2616,26 +2771,35 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
   }
   /** keep the game smooth: less sharp when the frame rate sags, sharper again when there is room */
   tuneResolution(real) {
+    if (this.state === 'grid' || (!LITE && this.opt.gfx === 'high')) return;      // High was asked for: leave it alone. The first frames after loading are always uneven
     this.perfT = (this.perfT || 0) + real; this.perfF = (this.perfF || 0) + 1;
     if (this.perfT < 1) return;
     const fps = this.perfF / this.perfT, r = this.renderer, pr = r.getPixelRatio();
     this.perfT = this.perfF = 0;
     let to = pr;
+    // phones: a sharp picture at 45 fps beats a blurry one at 60; below a pixel ratio of 1 only when it is really slow
+    const low = LITE ? 42 : 52, floor = Math.min(this.maxPR, LITE && fps > 28 ? 1 : .75);
+    this.perfBad = fps < low ? (this.perfBad || 0) + 1 : 0;
+    // Auto on a computer: still slow at the least sharp picture? Use the next level down from the next race on
+    if (!LITE && this.opt.gfx === 'auto') {
+      this.perfLow = fps < 45 && pr <= Math.max(floor, .8) + .06 ? (this.perfLow || 0) + 1 : 0;
+      if (this.perfLow === 5 && this.q.level !== 'low') { localStorage.setItem('pw-gfx-auto', this.q.level === 'high' ? 'medium' : 'low'); this.coach('Running slowly? The next race will use lighter graphics. You can also set <b>Graphics</b> on the setup page.', 6000); }
+    }
     const was = this.dropped; this.dropped = null;
     if (this.holdRes > 0) this.holdRes--;
     if (was && fps < was.fps * 1.06) { to = was.pr; this.prCap = 0; this.holdRes = 20; }   // less sharp did not make it smoother: put it back for a while
-    else if (fps < 52 && pr > .75 && !this.holdRes) { to = Math.max(.75, pr - .25); this.prCap = pr; this.perfOk = 0; this.dropped = { fps, pr }; }
-    else if (fps > 57) {   // go up only after ten smooth seconds, and never back to a sharpness that was too slow
+    else if (this.perfBad >= (LITE ? 2 : 1) && pr > floor && !this.holdRes) { to = Math.max(floor, pr - .25); this.perfBad = 0; this.prCap = pr; this.perfOk = 0; this.dropped = { fps, pr }; }
+    else if (fps > (LITE ? 54 : 57)) {   // go up only after ten smooth seconds, and never back to a sharpness that was too slow
       this.perfOk = (this.perfOk || 0) + 1;
       if (this.perfOk >= 10) { this.perfOk = 0; to = Math.min(pr + .125, this.maxPR, (this.prCap || 9) - .125); if (to < pr) to = pr; }
     } else this.perfOk = 0;
     if (Math.abs(to - pr) < .01) return;
     r.setPixelRatio(to); this.onResize();
-    if (LITE) localStorage.setItem('pw-res', to);
+    if (LITE) localStorage.setItem('pw-res2', to);
   }
   /** rear-view mirror: a second, small render looking backwards */
   renderMirror() {
-    const show = this.mirrorOn && !this.replayMode && !this.photo && this.camMode !== 2 && this.state !== 'done';
+    const show = this.mirrorOn && this.q.mirror && !this.replayMode && !this.photo && this.camMode !== 2 && this.state !== 'done';
     this.ui.mirror.classList.toggle('show', show);
     overlay.classList.toggle('mirror-on', show);
     if (!show) return;
@@ -2656,7 +2820,7 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
     if (this.spray) this.spray.visible = true;
     r.setScissorTest(false);
     r.setViewport(0, 0, host.width, host.height);
-    r.shadowMap.autoUpdate = !LITE;
+    r.shadowMap.autoUpdate = !this.q.sparse;
   }
   locate() {
     const c = this.car, N = this.N;
@@ -2674,9 +2838,23 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
   /** grip from the tyres: compound and weather, temperature window, wear */
   tyreGrip() {
     const ty = this.tyre, C = COMPOUNDS[ty.c], [lo, hi] = C.win;
-    const tf = clamp(1 - .006 * Math.max(0, lo - ty.temp) - .008 * Math.max(0, ty.temp - hi), .78, 1);
-    const wf = 1 - .14 * Math.pow(Math.min(ty.wear, 1.2), 1.4);
+    const tf = clamp(1 - .006 * Math.max(0, lo - ty.temp) - .004 * Math.max(0, ty.temp - hi), .86, 1);
+    const wf = 1 - .16 * Math.min(ty.wear, 1.4);              // steady loss: about half a second a lap on mediums, so a fresh set can pay for a stop
     return (this.wet ? C.wet : C.dry) * tf * wf;
+  }
+
+  /** Easy mode: follow the road for the driver, more firmly as the car nears the edge. The driver still picks the line */
+  helpSteer(u) {
+    const c = this.car, i = this.idx, j = (i + 4 + Math.round(c.v * .32 / this.ds)) % this.N, lim = this.halfW - 2, mh = c.h - c.beta;
+    const to = clamp(this.lat, -lim, lim) * .96;               // keep the side of the road you are on
+    const ang = wrapAng(Math.atan2(this.px[j] + this.nx[j] * to - c.x, this.pz[j] + this.nz[j] * to - c.z) - mh);
+    if (Math.abs(ang) > 1.2) return u;                         // facing the wrong way: all yours
+    const road = clamp(ang * 3.2 * lerp(.5, .075, clamp(c.v / 75, 0, 1)) / (this.maxSteer || .5), -1, 1);
+    const soon = this.lat + (Math.sin(mh) * this.nx[i] + Math.cos(mh) * this.nz[i]) * c.v * .6;   // where you will be in 0.6 s
+    const edge = clamp((Math.abs(soon) - (this.halfW - 3.5)) / 2.5, 0, 1);
+    const leftN = Math.cos(mh) * this.nx[i] - Math.sin(mh) * this.nz[i];                          // does steering left move you towards +lat?
+    const out = u * leftN * soon > 0 ? edge : 0;               // steering towards the edge you are already close to
+    return clamp(road * (HELP[0] + HELP[1] * edge) + u * .8 * (1 - out), -1, 1);
   }
 
   /* ---------------- physics ---------------- */
@@ -2688,7 +2866,8 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
       if (this.cd < this.cdOut) {
         if (lit !== this.litShown) { this.litShown = lit; $$('#gLights .light-col').forEach((col, i) => col.classList.toggle('on', i < lit)); }
         this.lightMats.forEach((m, i) => m.emissiveIntensity = i < lit ? 4 : 0);
-        if (lit > 0 && k.up && !this.jump && !this.ai) { this.jump = true; this.penalty = 5; this.msg('JUMP START · +5s PENALTY', '#ffd400', 2000); }
+        if (lit > 0 && (k.up || this.pad.thr > .2) && !this.jump && !this.ai && this.easy) { this.jump = true; this.msg('WAIT FOR THE LIGHTS', '#ffd400', 1400); }
+        else if (lit > 0 && (k.up || this.pad.thr > .2) && !this.jump && !this.ai) { this.jump = true; this.penalty = 5; this.msg('JUMP START · +5s PENALTY', '#ffd400', 2000); }
       } else {
         this.state = 'race'; this.litShown = -1;
         $$('#gLights .light-col').forEach(col => col.classList.remove('on'));
@@ -2697,7 +2876,7 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
         this.msg('GO GO GO!', '#3dff7a', 1200);
         if (this.audio) this.audio.launch();
       }
-      c.thr = approach(c.thr, k.up ? 1 : 0, dt * 6);
+      c.thr = approach(c.thr, Math.max(k.up ? 1 : 0, this.pad.thr), dt * 6);
       this.rpm = 6500 + c.thr * 6500;
       return;
     }
@@ -2707,44 +2886,54 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
       this.pitStop.t -= dt; this.raceT += dt;
       c.v = 0; c.thr = 0; c.brk = 1; this.rpm = 5200; this.deploy = 0;
       if (this.pitStop.t <= 0) this.finishPit();
+      if (this.rivals) this.rivals.tick(dt);
       return;
     }
     // ---- inputs
-    let thrIn = racing && k.up ? 1 : 0, brkIn = racing && k.down ? 1 : (racing ? 0 : .35);
-    let steerIn = racing ? (k.left ? 1 : 0) - (k.right ? 1 : 0) : 0;
+    const pad = this.pad, digital = (k.left ? 1 : 0) - (k.right ? 1 : 0);
+    let thrIn = racing ? Math.max(k.up ? 1 : 0, pad.thr) : 0, brkIn = racing ? Math.max(k.down ? 1 : 0, pad.brk) : .35;
+    let steerIn = !racing ? 0 : digital ? digital * (this.steerAmt || 1) : pad.steer || this.tiltSteer();
+    const analog = !digital && !this.ai;
     this.locate();
     const absLat = Math.abs(this.lat), i = this.idx;
     if (this.ai && racing) this.aiLap = true;
     if (this.ai && racing) {
-      if (k.up || k.down || k.left || k.right) { this.ai = false; this.msg('YOU HAVE CONTROL', '#3dff7a', 1400); }
+      if (k.up || k.down || k.left || k.right || pad.thr > .2 || pad.brk > .2 || Math.abs(pad.steer) > .3) { this.ai = false; this.msg('YOU HAVE CONTROL', '#3dff7a', 1400); }
       else { // follow a point further down the centreline
         const j = (i + 4 + Math.round(c.v * .32 / this.ds)) % N;
         const want = Math.atan2(this.px[j] - c.x, this.pz[j] - c.z);
-        steerIn = clamp(wrapAng(want - (c.h - c.beta)) * 3.2, -1, 1);
+        steerIn = clamp(wrapAng(want - (c.h - c.beta)) * 3.2 * lerp(.5, .075, clamp(c.v / 75, 0, 1)) / (this.maxSteer || .5), -1, 1);
         thrIn = 1;
       }
     }
+    if (this.easy && racing && !this.ai && !this.spinning && !this.rev && c.v > 4) steerIn = this.helpSteer(steerIn);
     const kerbHere = this.kerb[i];
     const surface = absLat <= this.halfW ? 'road' : (absLat <= this.halfW + this.kerbW && kerbHere) ? 'kerb' : (kerbHere ? 'gravel' : 'grass');
     const onRoad = surface === 'road' || surface === 'kerb';
     const tGrip = this.tyreGrip();
     const surfMu = { road: 1, kerb: this.wet ? .72 : .92, grass: this.wet ? .4 : .55, gravel: .4 }[surface];
-    const mu = surfMu * (this.rookie ? 1.12 : 1) * tGrip;
+    const mu = surfMu * modeMu(this.mode) * tGrip;
     const extraDrag = { road: 0, kerb: 0, grass: .3, gravel: .85 }[surface];
     const assist = this.rookie || (this.ai && this.aiAssist !== false);   // stability help: rookies and the AI demo driver
-    // ---- AI demo driver only: look ahead for the tightest corner and brake for it
-    if (this.ai && racing && c.v > 15) {
+    // ---- AI demo driver, and Easy mode: look ahead for the tightest corner and brake for it
+    if ((this.ai || this.easy) && racing && c.v > 15) {
       const look = c.v * c.v / (2 * 30) + 30, steps = Math.ceil(look / this.ds);
       let kmax = 0;
       for (let j = 2; j <= steps; j++) kmax = Math.max(kmax, Math.abs(this.k[(i + j) % N]));
       const denom = kmax - .0023 * mu;
-      const vt = denom > 0 ? Math.sqrt(9.81 * 1.7 * mu / denom) * .92 : Infinity;
+      const vt = denom > 0 ? Math.sqrt(9.81 * 1.7 * mu / denom) * (this.ai ? .92 : .88 * (1 - .15 * Math.min(1, this.dmg.L + this.dmg.R))) : Infinity;
       if (c.v > vt) { brkIn = Math.max(brkIn, clamp((c.v - vt) / 6, .35, 1)); thrIn = 0; }
-      if (c.slip > .25) thrIn = 0;          // the front is washing out: lift
+      if (c.slip > .4) thrIn = 0;           // the front is washing out: lift
     }
-    c.thr = approach(c.thr, thrIn, dt * 6);
-    c.brk = approach(c.brk, brkIn, dt * 9);
-    c.steer = approach(c.steer, steerIn, dt * (steerIn ? 3.4 : 5.5));
+    // ---- reverse: stopped and still holding the brake. Gas (or letting go) ends it
+    if (racing && !this.ai && !this.spinning) {
+      if (!this.rev) { this.revT = brkIn > .5 && thrIn < .1 && c.v < .5 ? this.revT + dt : 0; if (this.revT > .35) { this.rev = true; c.beta = c.slip = 0; } }
+      else if (c.v > -.25 && (thrIn > .1 || brkIn < .1)) { this.rev = false; this.revT = 0; c.v = 0; }
+    } else if (this.rev) { this.rev = false; this.revT = 0; c.v = Math.max(0, c.v); }
+    if (this.spinning) thrIn = 0;            // no drive in a spin, so holding the gas can't keep it going
+    c.thr = approach(c.thr, this.rev ? brkIn * .5 : thrIn, dt * 6);
+    c.brk = approach(c.brk, this.rev ? thrIn : brkIn, dt * 9);
+    c.steer = approach(c.steer, steerIn, dt * (analog ? 7 : steerIn ? 3.4 : 5.5));
     // traction control for rookies and the AI: ease the throttle when the rear starts to slide
     if (assist && Math.abs(c.beta) > .05 && c.thr > .35) c.thr = Math.max(.35, c.thr - dt * 5);
     // ---- active aero: straight mode when flat out and not turning
@@ -2752,8 +2941,8 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
     // ---- ERS: deploy by mode (Shift = full boost in any mode), harvest under braking and lift
     const em = ERS_MODES[this.ersMode].id;
     let deploy = 0, drain = 0, harvest = 0, clip = 0;
-    if (racing && c.ers > 0) {
-      if (k.boost && c.thr > .5) { deploy = 3.2; drain = .22; }
+    if (racing && c.ers > 0 && !this.rev) {
+      if ((k.boost || pad.boost) && c.thr > .5) { deploy = 3.2; drain = .22; }
       else if (em === 'overtake' && c.thr > .5) { deploy = 2.6; drain = .17; }
       else if (em === 'balanced' && c.thr > .9 && c.v > 25) { deploy = 1.1; drain = .055; }
     }
@@ -2765,49 +2954,61 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
     c.ers = clamp(c.ers - drain * dt + harvest * dt, 0, 1);
     this.ersUsedLap += drain * dt;
     this.deploy = deploy; this.harvesting = harvest > .03; this.boosting = deploy >= 3;
-    // ---- longitudinal
-    const drive = c.thr * Math.max(3, 15.5 - c.v * .105) * (onRoad ? 1 : .75) * (this.wet ? .9 : 1) + deploy - clip;
-    let a = drive - (this.straightMode ? .00062 : .00074) * c.v * c.v - (c.v > .5 ? .35 : 0) - extraDrag * c.v;
-    a -= c.brk * (34 + .0013 * c.v * c.v) * Math.min(1, mu + .1);
-    const slope = (this.ty[(i + 1) % N] - this.ty[(i - 1 + N) % N]) / (2 * this.ds);
-    a -= 9.81 * slope * Math.sign(Math.sin(c.h) * this.tx[i] + Math.cos(c.h) * this.tz[i]);   // hills and bridges
-    c.v = Math.max(0, c.v + a * dt);
-    this.ax = lerp(this.ax, a, 1 - Math.exp(-dt * 8));
-    // ---- lateral: bicycle model with separate front and rear grip
-    const dmgSum = Math.min(1, this.dmg.L + this.dmg.R);
-    const maxSteer = lerp(.5, .075, clamp(c.v / 75, 0, 1));
-    const bias = (this.dmg.L - this.dmg.R) * .09;            // a damaged wing pulls the car to that side
-    let yaw = c.v / 3.6 * Math.tan(clamp(c.steer + bias, -1, 1) * maxSteer);
-    const base = mu * (9.81 * 1.7 + .0023 * c.v * c.v * (onRoad ? 1 : .3) * (1 - .3 * dmgSum));
-    const ls = clamp(-this.ax / 25, -.3, .45);               // load moves forward under braking, back under power
-    const fGrip = base * (1 + .45 * ls) * (this.wingGone ? .7 : 1 - .22 * dmgSum);
-    const u = clamp(Math.max(0, drive) / (base * .85), 0, .95);   // rear tyres also have to put the power down
-    const rGrip = base * (1 - .45 * ls) * (assist ? 1.08 : 1) * Math.sqrt(1 - u * u);
-    let latReq = Math.abs(c.v * yaw);
-    if (latReq > fGrip && c.v > 1) {                         // understeer: the front washes out
-      yaw *= fGrip / latReq;
-      c.slip = Math.min(1, (latReq - fGrip) / fGrip);
-      c.v = Math.max(0, c.v - (latReq - fGrip) * .1 * dt);
-      latReq = fGrip;
-    } else c.slip *= .9;
-    // oversteer: past the rear's limit the back steps out (body slip angle beta); countersteer to catch it
-    const over = latReq - rGrip;
-    let betaRate = over > 0 && c.v > 8 ? Math.sign(yaw) * over / Math.max(c.v, 12) * (assist ? .9 : 1.6) : 0;
-    const counter = c.steer && Math.sign(c.steer) !== Math.sign(c.beta) ? Math.abs(c.steer) : 0;
-    betaRate -= c.beta * ((over > 0 ? .5 - .9 * u : 2.2) + 3.2 * counter + (assist ? 1.6 : 0));   // staying on the power keeps the slide growing
-    if (this.spinning) betaRate = Math.sign(c.beta || 1) * 3.6;
-    c.beta += betaRate * dt;
-    if (!this.spinning && Math.abs(c.beta) > (assist ? 1.2 : .85) && c.v > 10) {
-      this.spinning = true; this.msg('SPIN!', '#ff5a50', 1200); this.lapInc.push([this.idx, 'spin']);
+    let latReq = 0, base = 1, mh = c.h;
+    if (this.rev) {
+      c.v = approach(c.v, thrIn > .1 ? 0 : -7 * brkIn, dt * (thrIn > .1 ? 14 : 5));
+      this.maxSteer = .45;
+      const yaw = this.yaw = c.v / 3.6 * Math.tan(c.steer * .45);
+      c.h += yaw * dt; mh = c.h; this.ax = 0;
+    } else {
+      // ---- longitudinal
+      this.tow = this.rivals ? this.rivals.towFor(c) : 0;       // slipstream behind another car
+      const drive = c.thr * Math.max(3, 15.5 - c.v * .105) * (onRoad ? 1 : .75) * (this.wet ? .9 : 1) + deploy - clip;
+      let a = drive - (this.straightMode ? .00062 : .00074) * (1 - .3 * this.tow) * c.v * c.v - (c.v > .5 ? .35 : 0) - extraDrag * c.v;
+      a -= c.brk * (34 + .0013 * c.v * c.v) * Math.min(1, mu + .1);
+      const slope = (this.ty[(i + 1) % N] - this.ty[(i - 1 + N) % N]) / (2 * this.ds);
+      a -= 9.81 * slope * Math.sign(Math.sin(c.h) * this.tx[i] + Math.cos(c.h) * this.tz[i]);   // hills and bridges
+      c.v = Math.max(0, c.v + a * dt);
+      this.ax = lerp(this.ax, a, 1 - Math.exp(-dt * 8));
+      // ---- lateral: bicycle model with separate front and rear grip
+      const dmgSum = Math.min(1, this.dmg.L + this.dmg.R);
+      const bias = (this.dmg.L - this.dmg.R) * .16;            // a damaged wing pulls the car to that side
+      base = mu * (9.81 * 1.7 + .0023 * c.v * c.v * (onRoad ? 1 : .3) * (1 - .3 * dmgSum));
+      const ls = clamp(-this.ax / 25, -.3, .45);               // load moves forward under braking, back under power
+      const bf = c.brk * (assist ? .55 : .8);                  // a braking tyre has less left for cornering: ease off the pedal to turn
+      const fGrip = base * (1 + .45 * ls) * (this.wingGone ? .7 : 1 - .22 * dmgSum) * Math.sqrt(1 - bf * bf);
+      // full lock asks for just over what the front tyres can give at this speed: the whole
+      // range of a key, thumb or stick is usable, and holding it on scrubs only a little
+      const maxSteer = this.maxSteer = Math.min(.5, Math.atan(STEER_OVER * fGrip * 3.6 / Math.max(1, c.v * c.v)));
+      let yaw = c.v / 3.6 * Math.tan(clamp(c.steer + bias, -1, 1) * maxSteer);
+      const u = clamp(Math.max(0, drive) / (base * (assist ? .95 : .98)), 0, .95);   // rear tyres also have to put the power down
+      const rGrip = base * (1 - .45 * ls) * (assist ? 1.08 : 1) * Math.sqrt(1 - u * u);
+      latReq = Math.abs(c.v * yaw);
+      if (latReq > fGrip && c.v > 1) {                         // understeer: the front washes out
+        yaw *= fGrip / latReq;
+        c.slip = Math.min(1, (latReq / fGrip - 1) / .3);
+        c.v = Math.max(0, c.v - (latReq - fGrip) * .1 * dt);
+        latReq = fGrip;
+      } else c.slip *= .9;
+      // oversteer: past the rear's limit the back steps out (body slip angle beta); countersteer to catch it
+      const over = latReq - rGrip;
+      let betaRate = over > 0 && c.v > 8 ? Math.sign(yaw) * over / Math.max(c.v, 12) * (assist ? .9 : 1.6) : 0;
+      const counter = c.steer && Math.sign(c.steer) !== Math.sign(c.beta) ? Math.abs(c.steer) : 0;
+      betaRate -= c.beta * ((over > 0 ? .5 - .9 * u : 2.2) + 3.2 * counter + (assist ? 1.6 : 0));   // staying on the power keeps the slide growing
+      if (this.spinning) betaRate = Math.sign(c.beta || 1) * 3.6;
+      c.beta += betaRate * dt;
+      if (!this.spinning && Math.abs(c.beta) > (assist ? 1.2 : .85) && c.v > 10) {
+        this.spinning = true; this.spinT = 0; this.msg('SPIN!', '#ff5a50', 1200); this.lapInc.push([this.idx, 'spin']); this.buzz(120, .7);
+      }
+      if (this.spinning) {
+        c.v *= Math.exp(-dt * 2.2); this.spinT += dt;
+        if (c.v < 3 || this.spinT > 2.5) { this.spinning = false; c.beta = 0; c.v = Math.min(c.v, 3); }
+      } else c.v = Math.max(0, c.v - Math.abs(c.beta) * c.v * .5 * dt);   // sliding scrubs speed
+      c.slip = Math.max(c.slip, Math.min(1, Math.abs(c.beta) * 2.5));
+      this.yaw = yaw;
+      c.h += (yaw + betaRate) * dt;
+      mh = c.h - c.beta;                                       // the car travels where it's going, not where it points
     }
-    if (this.spinning) {
-      c.v *= Math.exp(-dt * 2.2);
-      if (c.v < 3) { this.spinning = false; c.beta = 0; }
-    } else c.v = Math.max(0, c.v - Math.abs(c.beta) * c.v * .5 * dt);   // sliding scrubs speed
-    c.slip = Math.max(c.slip, Math.min(1, Math.abs(c.beta) * 2.5));
-    this.yaw = yaw;
-    c.h += (yaw + betaRate) * dt;
-    const mh = c.h - c.beta;                                 // the car travels where it's going, not where it points
     c.x += Math.sin(mh) * c.v * dt;
     c.z += Math.cos(mh) * c.v * dt;
     // ---- tyres: temperature and wear
@@ -2816,10 +3017,10 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
       const usage = clamp(latReq / Math.max(1, base), 0, 1.3) + c.brk * .8 + Math.abs(c.beta) * 1.5;
       // lock-ups: hard braking on low grip (cold or worn tyres, wet, grass)
       const lockNow = c.brk > .85 && c.v > 20 ? clamp((1 - mu) * 2.5 + (this.wet ? .15 : 0), 0, 1) * (c.brk - .85) / .15 : 0;
-      const heat = 7 * usage + 3.4 * c.v / 90 + (c.v > 5 ? 18 * c.slip : 0) + 15 * lockNow;
-      const cool = (ty.temp - amb) * .045 * (1 + c.v / 70) * (this.wet ? 2.2 : 1);
+      const heat = 7 * usage + 3.4 * c.v / 90 + (c.v > 5 ? 5 * c.slip : 0) + 9 * lockNow;
+      const cool = ((ty.temp - amb) * .045 + Math.max(0, ty.temp - C.win[1]) * .14) * (1 + c.v / 70) * (this.wet ? 2.2 : 1);   // a hot tyre sheds heat faster, so it comes back if you ease off
       ty.temp = Math.min(150, ty.temp + (heat - cool) * dt);
-      if (racing) ty.wear += C.wear * (.1 + usage * .35 + c.slip * 2 + lockNow * 2 + Math.max(0, ty.temp - C.win[1]) / 20) * dt;
+      if (racing) ty.wear += C.wear * (.1 + usage * .35 + c.slip * .6 + lockNow + clamp((ty.temp - C.win[1]) / 40, 0, .6)) * dt;
       this.lock = lockNow;
     }
     // ---- barriers
@@ -2827,25 +3028,31 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
     if (absLat > lim && !this.wallGap[side][i]) {
       const s = Math.sign(this.lat), push = absLat - lim;
       c.x -= this.nx[i] * s * push; c.z -= this.nz[i] * s * push;
+      const rel = wrapAng(mh - this.heading(i)), into = Math.abs(Math.sin(rel)), v0 = Math.abs(c.v);
       if (!this.wallHit) {
         this.wallHit = true; this.wallHits++; this.lapInc.push([i, 'wall']);
-        // damage: harder and more head-on hits break more of the wing, on the side that hit
-        const angle = Math.abs(Math.sin(wrapAng(mh - this.heading(i))));
-        const sev = clamp((c.v - 10) / 40, 0, .8) * (.35 + angle * 1.3);
-        c.v *= .55; this.shake = 1; c.beta *= .3;
-        c.h += wrapAng(this.heading(i) - c.h) * .4;
-        this.lapInvalid = true;
+        // a brush along the wall costs a little speed; the more head-on, the more speed and wing it takes
+        const sev = clamp((v0 - 10) / 40, 0, .8) * (.1 + into * 1.5);
+        c.v *= .9 * (1 - .8 * into); this.shake = Math.min(1, .3 + into * 2); c.beta *= .3;
+        if (!this.rev) c.h += wrapAng(this.heading(i) - c.h) * .4;
         if (sev > .08) this.damageWing(this.lat > 0 ? 'R' : 'L', sev);
-        else this.msg('CONTACT!', '#ff5a50', 900);
-        if (this.audio) this.audio.thud();
-      }
+        else if (v0 > 3) this.msg('CONTACT!', '#ff5a50', 900);
+        if (v0 > 3) { if (this.audio) this.audio.thud(); this.buzz(40 + 160 * Math.min(1, into * 2), .4 + .6 * into); }
+      } else c.v = approach(c.v, 0, (v0 * into * 6 + 4) * dt);   // scraping along it, or pushing against it
     } else this.wallHit = false;
-    // ---- track limits
+    // ---- track limits: one second for running off, the lap only for a real short cut
     if (racing) {
       if ((surface === 'grass' || surface === 'gravel') && absLat > this.halfW + this.kerbW + .6) {
-        if (!this.offTrack) { this.offTrack = true; this.lapInvalid = true; this.limits++; this.lapInc.push([this.idx, 'off']); this.msg('TRACK LIMITS · LAP INVALID', '#ff5a50', 1400); }
-      } else if (absLat < this.halfW) this.offTrack = false;
+        if (!this.offTrack) {
+          this.offTrack = { i, d: 0 }; this.limits++; this.offs++; this.lapInc.push([i, 'off']);
+          if (this.easy) this.msg('OFF THE TRACK', '#ffd400', 1000);
+          else if (this.offs > OFFS_MAX) { this.lapInvalid = true; this.msg('TRACK LIMITS · LAP DELETED', '#ff5a50', 1400); }
+          else { this.addPen(1); this.msg('TRACK LIMITS · +1 s', '#ffd400', 1400); }
+        }
+      } else if (this.offTrack && absLat < this.halfW) this.endOff();
+      if (this.offTrack) this.offTrack.d += Math.abs(c.v) * dt;
     }
+    if (surface === 'kerb' && c.v > 12) { this.kerbT -= dt; if (this.kerbT <= 0) { this.kerbT = .12; this.buzz(18, .25); } }
     if (surface === 'kerb' && c.v > 12) this.shake = Math.max(this.shake, .25);
     if (surface === 'gravel' && c.v > 8) this.shake = Math.max(this.shake, .45);
     // ---- lap logic
@@ -2871,10 +3078,13 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
         this.cue = need > (34 + .0013 * c.v * c.v) * Math.min(1, mu) * .62;
       } else this.cue = false;
     }
+    // ---- opponents
+    this.noHit = Math.max(0, this.noHit - dt);
+    if (this.rivals) this.rivals.tick(dt);
     // ---- rpm / gear
     const gears = [0, 20, 30, 40, 50, 60, 71, 82];
     let g = 1; for (let q = 1; q < gears.length; q++) if (c.v > gears[q]) g = q + 1;
-    const newGear = c.v < .5 && !c.thr ? 'N' : g;
+    const newGear = this.rev ? 'R' : c.v < .5 && !c.thr ? 'N' : g;
     if (this.audio && typeof newGear === 'number' && typeof this.gear === 'number' && newGear !== this.gear) {
       this.audio.shift(newGear > this.gear);
       if (newGear < this.gear && c.thr < .3 && c.v > 25) this.audio.pops(2 + (Math.random() * 3 | 0));
@@ -2886,10 +3096,19 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
     this.gear = newGear;
     this.surface = surface;
     const lo = gears[g - 1], hi = gears[g] || 100;
-    this.rpm = g === 1 ? 5500 + c.v / 20 * 9000 : 10600 + (c.v - lo) / (hi - lo) * 4400;
+    this.rpm = g === 1 ? 5500 + Math.abs(c.v) / 20 * 9000 : 10600 + (c.v - lo) / (hi - lo) * 4400;
     this.rpm = clamp(this.rpm, 4000, 15000);
   }
+  addPen(t) { this.lapPen += t; this.penTotal += t; }
+  /** back on the road (or reset): was it a short cut? Compare the lap distance gained with the distance driven */
+  endOff() {
+    const o = this.offTrack; if (!o) return;
+    this.offTrack = null;
+    const adv = ((this.idx - o.i + this.N) % this.N) * this.ds;
+    if (adv < this.L / 2 && adv - o.d > 12) { this.lapInvalid = true; this.msg('CORNER CUT · LAP DELETED', '#ff5a50', 1600); }
+  }
   damageWing(side, sev) {
+    if (this.easy) sev *= .4;
     const d = this.dmg, was = d.L + d.R;
     d[side] = Math.min(1, d[side] + sev);
     const tot = d.L + d.R;
@@ -2917,7 +3136,7 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
   /** HUD elements, looked up once */
   get ui() {
     if (this._ui) return this._ui;
-    const ids = ['gSpeed', 'gGear', 'gThr', 'gBrk', 'gErs', 'gAero', 'gLap', 'gTime', 'gDelta', 'gErsMode', 'gTyre', 'gDmg', 'gBoxCall', 'gCue', 'gChal', 'gMirror'];
+    const ids = ['gSpeed', 'gGear', 'gThr', 'gBrk', 'gErs', 'gAero', 'gLap', 'gTime', 'gDelta', 'gErsMode', 'gTyre', 'gDmg', 'gBoxCall', 'gCue', 'gChal', 'gMirror', 'gPos'];
     const u = this._ui = {};
     ids.forEach(id => u[id.slice(1, 2).toLowerCase() + id.slice(2)] = $('#' + id));
     u.leds = $$('#gLeds i'); u.tyreI = $('i', u.tyre); u.tyreTemp = $('.g-ttemp', u.tyre); u.tyreWear = $('.g-twear', u.tyre);
@@ -2945,7 +3164,7 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
     g.rotation.z = roll;
     g.rotation.x = dive - tilt;
     this.wheels.forEach(w => { const o = w.pivot.position; if (w.y0 == null) w.y0 = o.y; o.y = w.y0 - o.x * roll + o.z * dive - bump; });
-    const maxSteer = lerp(.5, .075, clamp(c.v / 75, 0, 1));
+    const maxSteer = this.maxSteer || .5;
     c.spin += c.v * dt / .36;
     this.wheels.forEach(w => { w.spin.rotation.x = c.spin; if (w.front) w.pivot.rotation.y = c.steer * maxSteer * 1.4; });
     if (this.flapRel) this.rFlap.rotation.x = lerp(this.rFlap.rotation.x, this.straightMode ? .42 : 0, .15); // model: flap opens up from rest
@@ -2976,11 +3195,11 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
     // sun follows car so shadows stay crisp
     // (centred ahead of the car, and moved in whole shadow pixels so edges don't shimmer)
     const ahead = this.shHalf * .5, sx = c.x + Math.sin(c.h) * ahead, sz = c.z + Math.cos(c.h) * ahead, st = this.sun.target.position;
-    if (!LITE || !this.shDrawn || Math.hypot(sx - st.x, sz - st.z) > 14) {
+    if (!this.q.sparse || !this.shDrawn || Math.hypot(sx - st.x, sz - st.z) > 14) {
       st.set(sx, cy, sz);
       for (const ax of [this.sunR, this.sunU]) { const a = st.dot(ax); st.addScaledVector(ax, Math.round(a / this.shTexel) * this.shTexel - a); }
       this.sun.position.copy(st).addScaledVector(this.sunDir, 300);
-      if (LITE) this.renderer.shadowMap.needsUpdate = this.shDrawn = true;
+      if (this.q.sparse) this.renderer.shadowMap.needsUpdate = this.shDrawn = true;
     }
     // camera
     const cam = this.camera, f = 1 - Math.exp(-dt * 5);
@@ -3017,7 +3236,7 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
       const back = 7.2 + c.v * .012; // pull back slightly with speed
       this.camY = this.camY == null || this.camSnap ? cy : lerp(this.camY, cy, 1 - Math.exp(-dt * 7.7));
       cam.position.set(c.x - fx * back + jx, 2.5 + this.camY + jy, c.z - fz * back);
-      cam.lookAt(c.x + fx * 5, 1.0 + cy, c.z + fz * 5);
+      cam.lookAt(c.x + fx * 5, (overlay.classList.contains('touch') ? 1 : .55) + cy, c.z + fz * 5);   // desktop: car sits higher, clear of the dash
       fov = 60 + c.v * .16;
     } else if (mode === 1 || mode === 3) {
       const tc = cockpit ? this.cockpit : (this.tcam || { y: 1.18, z: -.55 });
@@ -3032,7 +3251,7 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
       fov = 55;
     }
     this.camSnap = false;
-    if (LITE) { const near = mode === 1 || mode === 3 ? .2 : 1; if (cam.near !== near) { cam.near = near; cam.updateProjectionMatrix(); } }
+    if (!this.q.log) { const near = mode === 1 || mode === 3 ? .2 : 1; if (cam.near !== near) { cam.near = near; cam.updateProjectionMatrix(); } }
     // upright phone: widen the view so the road ahead still fits across the narrow screen
     if (cam.aspect < 1 && typeof mode === 'number' && !this.camOverride) fov = Math.max(fov, 2 * Math.atan(.5 / cam.aspect) * 180 / Math.PI);
     if (Math.abs(cam.fov - fov) > .05) { cam.fov = lerp(cam.fov, fov, 1 - Math.exp(-dt * 6.3)); cam.updateProjectionMatrix(); }
@@ -3042,6 +3261,7 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
     this.hudT = (this.hudT || 0) + dt;
     if (!LITE || this.hudT >= .066 || !dt) { this.hudT = 0; this.updateHud(); }
     this.updateGhost();
+    if (this.rivals) this.rivals.draw();
     // live delta to the reference lap, ten times a second so it can be read
     this.deltaT += dt;
     if (this.deltaT >= .1) {
@@ -3058,7 +3278,7 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
     // engine sound
     const quiet = this.paused && !this.replayMode;
     if (this.audio) {
-      if (!quiet) this.audio.update({ rpm: this.rpm || 4000, thr: c.thr, v: c.v, slip: c.slip, lock: this.lock || 0, surface: this.surface || 'road', state: this.state, deploy: this.replayMode ? 0 : this.deploy, harvest: !this.replayMode && this.harvesting, wet: this.wet });
+      if (!quiet) this.audio.update({ rival: this.rivals && this.state !== 'grid' ? this.rivals.sound() : null, rpm: this.rpm || 4000, thr: c.thr, v: Math.abs(c.v), slip: c.slip, lock: this.lock || 0, surface: this.surface || 'road', state: this.state, deploy: this.replayMode ? 0 : this.deploy, harvest: !this.replayMode && this.harvesting, wet: this.wet });
     } else {
       const E = window.PW_Engine; // synth fallback if the recordings couldn't load
       if (E && E.on && !quiet) E.drive(this.rpm || 4000, .05 + c.thr * .09);
@@ -3068,26 +3288,27 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
   updateHud() {
     const c = this.car, u = this.ui;
     const txt = (el, v) => { el.textContent = v; };
-    this.set('speed', u.speed, Math.round(c.v * 3.6), txt);
+    this.set('speed', u.speed, Math.round(Math.abs(c.v) * 3.6), txt);
     this.set('gear', u.gear, this.gear || 'N', txt);
     this.set('thr', u.thr, Math.round(c.thr * 50), (el, v) => el.style.height = v * 2 + '%');
     this.set('brk', u.brk, Math.round(c.brk * 50), (el, v) => el.style.height = v * 2 + '%');
     this.set('ers', u.ers, Math.round(c.ers * 200), (el, v) => el.style.width = v / 2 + '%');
     this.set('ersB', u.ers, !!this.boosting, (el, v) => el.classList.toggle('boost', v));
     this.set('ersM', u.ersMode, `${ERS_MODES[this.ersMode].name}${this.harvesting ? ' ↓' : this.deploy ? ' ↑' : ''}`, txt);
-    this.set('aero', u.aero, !!this.straightMode, (el, v) => { el.textContent = v ? 'STRAIGHT MODE' : 'CORNER MODE'; el.classList.toggle('on', v); });
+    this.set('aero', u.aero, this.tow > .15 ? 2 : this.straightMode ? 1 : 0, (el, v) => { el.textContent = ['CORNER MODE', 'STRAIGHT MODE', 'SLIPSTREAM'][v]; el.classList.toggle('on', !!v); });
+    if (this.rivals && this.state !== 'done') this.set('pos', u.pos, `${this.rivals.position()}/${this.rivals.cars.length + 1}`, txt);
     const lit = Math.round(clamp((this.rpm - 10000) / 5000, 0, 1) * 15);
     const flash = lit >= 15 && Math.floor(performance.now() / 80) % 2;
     this.set('leds', null, flash ? -1 : lit, (el, v) => u.leds.forEach((l, j) => l.classList.toggle('on', j < v)));
     this.set('lap', u.lap, `${Math.min(this.lap, this.totalLaps)}/${this.totalLaps}`, txt);
-    const lt = this.state === 'race' ? this.raceT - this.lapStart + this.lapExtra : (this.state === 'done' ? (this.laps.at(-1) || {}).t || 0 : 0);
+    const lt = this.state === 'race' ? this.raceT - this.lapStart + this.lapExtra + this.lapPen : (this.state === 'done' ? (this.laps.at(-1) || {}).t || 0 : 0);
     this.set('time', u.time, fmt(lt), txt);
     this.set('inv', u.time, this.lapInvalid && this.state === 'race', (el, v) => el.classList.toggle('invalid', v));
     // tyres
     const ty = this.tyre, C = COMPOUNDS[ty.c], [lo, hi] = C.win;
     this.set('tyC', u.tyreI, ty.c, (el, v) => { el.textContent = v; el.style.setProperty('--tc', COMPOUNDS[v].color); });
     this.set('tyT', u.tyreTemp, Math.round(ty.temp), (el, v) => { el.textContent = `${v}°`; el.className = 'g-ttemp ' + (v < lo ? 'cold' : v > hi ? 'hot' : 'ok'); });
-    this.set('tyW', u.tyreWear, Math.round(ty.wear * 100), (el, v) => { el.textContent = `${v}% worn`; el.classList.toggle('bad', v > 60); });
+    this.set('tyW', u.tyreWear, Math.round(ty.wear * 100), (el, v) => { el.textContent = `${v}% worn`; el.classList.toggle('bad', v > 75); });
     const dm = this.dmg ? Math.round((this.dmg.L + this.dmg.R) * 100) : 0;
     this.set('dmg', u.dmg, this.wingGone ? 'gone' : dm, (el, v) => { el.textContent = v === 'gone' ? 'FRONT WING GONE' : v ? `WING DAMAGE ${Math.min(100, v)}%` : ''; el.classList.toggle('show', !!v); });
     const box = this.pitStop ? `PIT · ${Math.max(0, this.pitStop.t).toFixed(1)}s` : this.boxReq ? `BOX · ${COMPOUNDS[this.boxReq].short}` : '';
@@ -3105,8 +3326,8 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
     this.timers.forEach(clearTimeout); this.timers = [];
     if (this.ac) this.ac.abort();
     if (this.ro) this.ro.disconnect();
-    overlay.classList.remove('replaying', 'photo', 'photo-hud', 'mirror-on');
-    ['gCoach', 'gCue', 'gChal', 'gMirror', 'gDmg', 'gBoxCall'].forEach(id => $('#' + id).classList.remove('show'));
+    overlay.classList.remove('replaying', 'photo', 'photo-hud', 'mirror-on', 'tilt', 'racing');
+    ['gPosBox', 'gCoach', 'gCue', 'gChal', 'gMirror', 'gDmg', 'gBoxCall'].forEach(id => $('#' + id).classList.remove('show'));
     if (window.PW_Engine && PW_Engine.nodes) PW_Engine.vol(0, .2);
     if (this.audio) this.audio.destroy();
     if (!this.scene) return;               // cancelled before anything was drawn

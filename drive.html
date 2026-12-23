@@ -19,7 +19,7 @@
 <!-- fonts load in the background, so a slow connection does not hold the page back -->
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Titillium+Web:wght@300;400;600;700;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <noscript><link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Titillium+Web:wght@300;400;600;700;900&display=swap" rel="stylesheet"></noscript>
-<link rel="stylesheet" href="css/style.css?v=26">
+<link rel="stylesheet" href="css/style.css?v=28">
 </head>
 <body class="page-drive">
 
@@ -64,13 +64,17 @@
       <div class="ds-cars" id="dsCars"></div>
       <h4><span>3</span> Race settings</h4>
       <div class="ds-opts">
-        <div><small>LAPS</small><div class="ds-seg" data-opt="laps"><button data-v="1">1</button><button data-v="3">3</button><button data-v="5">5</button></div></div>
-        <div><small>DIFFICULTY</small><div class="ds-seg" data-opt="mode"><button data-v="rookie">Rookie</button><button data-v="pro">Pro</button></div></div>
+        <div><small>OTHER CARS</small><div class="ds-seg" data-opt="rivals"><button data-v="0" class="ds-solo">👤 Solo</button><button data-v="3">3 cars</button><button data-v="5">5 cars</button><button data-v="9">9 cars</button></div></div>
+        <div><small>LAPS</small><div class="ds-seg" data-opt="laps"><button data-v="1">1</button><button data-v="3">3</button><button data-v="5">5</button><button data-v="10">10</button></div></div>
+        <div><small>DIFFICULTY</small><div class="ds-seg" data-opt="mode"><button data-v="easy">Easy</button><button data-v="rookie">Rookie</button><button data-v="pro">Pro</button></div></div>
         <div><small>CAMERA</small><div class="ds-seg" data-opt="cam"><button data-v="0">Chase</button><button data-v="1">T-Cam</button><button data-v="2">Heli</button><button data-v="3">Cockpit</button></div></div>
         <div><small>TYRES</small><div class="ds-seg ds-tyres" data-opt="tyre"><button data-v="S" style="--tc:#ff2d2d">Soft</button><button data-v="M" style="--tc:#ffd400">Medium</button><button data-v="H" style="--tc:#f2f2f2">Hard</button><button data-v="I" style="--tc:#2fd35a">Inter</button><button data-v="W" style="--tc:#2f8cff">Wet</button></div></div>
         <div><small>WEATHER</small><div class="ds-seg" data-opt="weather"><button data-v="dry">☀ Dry</button><button data-v="wet">🌧 Wet</button></div></div>
         <div><small>DRIVING AIDS</small><div class="ds-seg" data-opt="aids"><button data-v="off">Off</button><button data-v="line">Racing line</button><button data-v="full">Line + brake</button></div></div>
         <div><small>GHOST OF YOUR BEST LAP</small><div class="ds-seg" data-opt="ghost"><button data-v="1">On</button><button data-v="0">Off</button></div></div>
+        <div><small>GRAPHICS</small><div class="ds-seg" data-opt="gfx"><button data-v="auto">Auto</button><button data-v="low">Low</button><button data-v="medium">Medium</button><button data-v="high">High</button></div></div>
+        <div class="ds-phone"><small>PHONE STEERING</small><div class="ds-seg" data-opt="steer"><button data-v="buttons">Arrows</button><button data-v="tilt">Tilt the phone</button></div></div>
+        <div class="ds-phone"><small>VIBRATION</small><div class="ds-seg" data-opt="vibe"><button data-v="1">On</button><button data-v="0">Off</button></div></div>
       </div>
       <p class="ds-mode-note" id="dsModeNote"></p>
     </div>
@@ -88,17 +92,17 @@
       <button class="btn btn-ghost ds-demo" id="dsDemo">👀 Watch an AI demo lap</button>
       <p class="ds-app-tip" id="dsAppTip" hidden><b>Want full screen on iPhone?</b> Tap Share, then Add to Home Screen, and open PITWALL from the new icon. If you see "Open as Web App", keep it on.</p>
       <div class="ds-touch">
-        <span><b>◀ ▶</b> Steer with your left thumb</span><span><b>GAS</b> and <b>BRAKE</b> with your right</span>
+        <span><b>◀ ▶</b> Steer with your left thumb</span><span><b>GAS</b> and <b>BRAKE</b> with your right. Hold BRAKE when stopped to reverse</span>
         <span><b>GAS + BOOST</b> Slide up from GAS to use the battery</span><span><b>BOX</b> Pit stop at the end of the lap</span><span>Turn the phone sideways for a wider view</span>
       </div>
       <div class="ds-keys">
-        <span><kbd>↑</kbd><kbd>W</kbd> Throttle</span><span><kbd>↓</kbd><kbd>S</kbd> Brake</span><span><kbd>←</kbd><kbd>→</kbd> Steer</span>
-        <span><kbd>Shift</kbd> Boost</span><span><kbd>Q</kbd> ERS mode</span><span><kbd>B</kbd> Box (pit)</span><span><kbd>C</kbd> Camera</span><span><kbd>V</kbd> Mirror</span><span><kbd>R</kbd> Reset</span><span><kbd>Esc</kbd> Pause</span><span><kbd>M</kbd> Sound</span>
+        <span><kbd>↑</kbd><kbd>W</kbd> Throttle</span><span><kbd>↓</kbd><kbd>S</kbd> Brake, hold for reverse</span><span><kbd>←</kbd><kbd>→</kbd> Steer</span>
+        <span><kbd>Shift</kbd> Boost</span><span><kbd>Q</kbd> ERS mode</span><span><kbd>B</kbd> Box (pit)</span><span><kbd>C</kbd> Camera</span><span><kbd>V</kbd> Mirror</span><span><kbd>R</kbd> Reset</span><span><kbd>Esc</kbd> Pause</span><span><kbd>M</kbd> Sound</span><span>🎮 <b>Gamepad:</b> RT gas, LT brake, left stick, A boost, B box, X reset, Y camera</span>
       </div>
     </div>
   </div>
   <div class="drive-chal reveal">
-    <h4><span>4</span> Challenges <small>Each one goes with a lesson on the learning site.</small></h4>
+    <h4><span>4</span> Challenges <small>Each one goes with a lesson on the learning site. You drive alone, without the Easy help.</small></h4>
     <div class="dc-grid" id="dsChallenges"></div>
   </div>
 </section>
@@ -112,6 +116,7 @@
   <div class="g-loading" id="gLoading"><div class="g-spin"></div><span>BUILDING CIRCUIT…</span><button class="btn btn-ghost" id="gLoadCancel">Cancel</button></div>
   <div class="g-hud" id="gHud">
     <div class="g-top">
+      <div class="g-box pos" id="gPosBox"><small>POS</small><b id="gPos">1/6</b></div>
       <div class="g-box"><small>LAP</small><b id="gLap">1/3</b></div>
       <div class="g-box wide"><small>TIME</small><b id="gTime">0:00.000</b></div>
       <div class="g-box"><small>LAST</small><b id="gLast">—</b></div>
@@ -242,6 +247,7 @@
 <script src="js/drive-page.js?v=13"></script>
 <script src="js/circuits.js?v=1"></script>
 <script src="js/world.js?v=18"></script>
-<script src="js/drive.js?v=39"></script>
+<script src="js/rivals.js?v=2"></script>
+<script src="js/drive.js?v=42"></script>
 </body>
 </html>
