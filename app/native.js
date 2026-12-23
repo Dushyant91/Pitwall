@@ -8,7 +8,7 @@
 const Cap = window.Capacitor;
 if (!Cap || !Cap.isNativePlatform()) return;          // www/ opened in a normal browser
 const [App, Orientation, KeepAwake, Files, Share, Bars] =
-  ['App', 'ScreenOrientation', 'KeepAwake', 'Filesystem', 'Share', 'SystemBars'].map(n => Cap.registerPlugin(n));
+  ['App', 'ScreenOrientation', 'KeepAwake', 'Filesystem', 'Share', 'SystemBars'].map(n => (Cap.Plugins && Cap.Plugins[n]) || Cap.registerPlugin(n));     // SystemBars comes with Capacitor
 const quiet = p => p.catch(e => console.warn('Phone feature unavailable:', e && e.message));
 document.documentElement.classList.add('native');
 
