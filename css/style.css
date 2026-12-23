@@ -667,7 +667,16 @@ body.in-game, body.in-game .game button { cursor: default; }
 .g-trackname b { display: block; color: #fff; font-family: var(--display); font-size: 11px; text-transform: uppercase; }
 .g-lights { position: absolute; top: 122px; left: 50%; transform: translateX(-50%) translateY(-20px); display: flex; gap: 10px; padding: 14px 18px; background: #0b0b0d; border: 2px solid #222; border-radius: 12px; opacity: 0; transition: .4s var(--ease); }
 .g-lights.show { opacity: 1; transform: translateX(-50%); }
-.g-msg { position: absolute; top: 34%; left: 0; right: 0; text-align: center; font-family: var(--display); font-weight: 900; font-style: italic; font-size: clamp(22px, 4vw, 48px); text-shadow: 0 4px 30px rgba(0,0,0,.8); opacity: 0; }
+.g-msg { position: absolute; top: 34%; left: 0; right: 0; text-align: center; font-family: var(--display); font-weight: 900; font-style: italic; font-size: clamp(20px, 3vw, 38px); text-shadow: 0 4px 30px rgba(0,0,0,.8); opacity: 0; }
+/* long messages: a compact line near the top instead of a banner across the road */
+.g-msg.long { top: 27%; left: 50%; right: auto; width: max-content; max-width: 84vw; translate: -50% 0; padding: 7px 20px !important; border-radius: 12px; background: rgba(8,8,12,.72); font-size: clamp(14px, 1.5vw, 20px) !important; font-style: normal; font-weight: 700; }
+.g-box.pos { display: none; min-width: 74px; border-color: rgba(255,255,255,.35); }
+.g-box.pos.show { display: block; }
+.gp-order i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 8px; background: var(--tc); }
+.gp-order td { padding: 4px 6px !important; font-size: 13px; }
+.gp-order .you td { color: #ffd400; font-weight: 700; }
+.ds-phone { display: none; }
+@media (pointer: coarse) { .ds-phone { display: block; } }
 .g-msg.show { animation: gMsg 2.6s var(--ease) forwards; }
 @keyframes gMsg { 0% { opacity: 0; transform: scale(1.4); filter: blur(8px); } 10% { opacity: 1; transform: none; filter: none; } 80% { opacity: 1; } 100% { opacity: 0; } }
 .g-dash { position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%); width: min(420px, 92vw); background: linear-gradient(180deg, rgba(14,14,20,.85), rgba(6,6,10,.92)); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,.12); border-radius: 22px 22px 30px 30px; padding: 12px 18px 14px; box-shadow: 0 20px 60px rgba(0,0,0,.6); }
@@ -926,7 +935,16 @@ body.in-game, body.in-game .game button { cursor: default; }
   .touch .g-lights.show ~ .g-coach { top: calc(182px + var(--st)); }
   .touch .g-msg { font-size: 22px; }
 }
-@media (max-width: 700px) and (max-height: 520px) and (orientation: landscape) { .touch .g-top .g-box:nth-child(3) { display: none; } }
+@media (max-width: 700px) and (max-height: 520px) and (orientation: landscape) { .touch .g-top .g-box:nth-child(4) { display: none; } }
+/* with opponents the position box takes the place of the last-lap box on phones and narrow windows */
+@media (max-width: 1360px), (max-height: 520px) { .racing .g-top .g-box:nth-child(4) { display: none; } }
+/* phones: long messages go below the coach's tip */
+.touch .g-msg.long { top: 40%; padding: 5px 14px !important; }
+@media (max-height: 520px) { .touch .g-msg.long { top: 45%; } }
+/* tilt steering: no arrows needed */
+.touch.tilt [data-k=left], .touch.tilt [data-k=right] { display: none; }
+/* desktop: a smaller dash in short or square windows, so the car stays in view */
+@media (max-height: 950px), (max-aspect-ratio: 3/2) { .game:not(.touch) .g-dash { zoom: .78; } .game:not(.touch) .g-lights { padding: 8px 10px; gap: 6px; } .game:not(.touch) .g-lights .light-col { zoom: .62; } }
 .ft-credits { font-size: 12px !important; opacity: .8; }
 .ft-credits a { color: #ccc; text-decoration: underline; }
 
