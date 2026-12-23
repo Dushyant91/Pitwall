@@ -804,7 +804,7 @@ class Game {
       () => { this.targets = medalTargets(T, this.opt.track, this.opt.mode, this.weather); },
       () => { if (window.PW_WORLD) { try { this.world = PW_WORLD.build(this); } catch (e) { console.warn('World build failed:', e); } } },
       () => { if (this.hilly) { try { this.initTerrain(trackObjs); } catch (e) { console.warn('Terrain failed:', e); } } },
-      () => { this.initWeather(); this.initNightLights(); this.initReplayCams(); this.initMinimap(); this.initContactShadow(); },
+      () => { this.initWeather(); this.initNightLights(); this.initReplayCams(); this.initMinimap(); this.initContactShadow(); this.initSkids(); },
       () => { if (LITE) { try { this.mergeStatic(); } catch (e) { console.warn('Scenery left unmerged:', e); } } },
     ];
     for (const step of steps) { step(); await breathe(); if (!alive()) return false; }
@@ -913,7 +913,7 @@ class Game {
     sun.shadow.mapSize.set(res, res);
     const sh = sun.shadow.camera; sh.left = sh.bottom = -half; sh.right = sh.top = half; sh.near = 1; sh.far = 620;
     sun.shadow.bias = -0.0004; sun.shadow.normalBias = .05;
-    const D = this.sunDir = new T.Vector3(40, 90, 25).normalize();
+    const D = this.sunDir = (this.night ? new T.Vector3(40, 90, 25) : new T.Vector3(58, 74, 36)).normalize();   // daytime sun low enough for the car's shadow to show beside it
     this.sunR = new T.Vector3(0, 1, 0).cross(D).normalize(); this.sunU = D.clone().cross(this.sunR);
     sc.add(sun, sun.target);
     // ground
@@ -1801,7 +1801,11 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
     this.wheels = WHEEL_NODES.map(name => {
       const list = parts.filter(p => p.node === name);
       const c = centreOf(list), { pivot, inner } = pivotAround(list, c);
-      inner.traverse(o => { if (o.isMesh) o.castShadow = false; }); // 100k-triangle tyres: skip the shadow pass, the body shadow covers them
+      inner.traverse(o => { if (o.isMesh) o.castShadow = false; }); // 100k-triangle tyres: a plain cylinder casts their shadow instead
+      const bb = new T.Box3(); list.forEach(p => bb.union(p.geo.boundingBox));
+      const d = bb.max.y - bb.min.y, cyl = new T.CylinderGeometry(d / 2, d / 2, bb.max.x - bb.min.x, 20); cyl.rotateZ(Math.PI / 2);
+      const cast = new T.Mesh(cyl, new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false })); cast.castShadow = true;
+      if (!LITE) pivot.add(cast);
       return { pivot, spin: inner, front: c.z > 0 };
     });
     // steering wheel turns with your inputs
@@ -1865,18 +1869,81 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
    *  the scenery's shadows are then redrawn only now and then instead of every frame. */
   initContactShadow() {
     const T = this.T;
-    const map = this.tex(128, 256, (c, w, h) => {
-      c.clearRect(0, 0, w, h); c.filter = 'none';
-      const blob = (x, y, rx, ry, a) => { c.save(); c.translate(x, y); c.scale(rx, ry); const gr = c.createRadialGradient(0, 0, 0, 0, 0, 1); gr.addColorStop(0, `rgba(0,0,0,${a})`); gr.addColorStop(.55, `rgba(0,0,0,${a * .8})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = gr; c.fillRect(-1, -1, 2, 2); c.restore(); };
-      blob(w / 2, h / 2, w * .4, h * .47, .75);                                           // floor
-      [.2, .8].forEach(x => [.2, .78].forEach(y => blob(w * x, h * y, w * .19, h * .1, .9)));   // tyres
+    const W = 3.6, L = 7;                                            // metres; reaches past the tyres, or the car hides it
+    const map = this.tex(256, 512, (c, w, h) => {
+      const blob = (x, z, rx, rz, a) => {
+        c.save(); c.translate((x / W + .5) * w, (z / L + .5) * h); c.scale(rx / W * w, rz / L * h);
+        const gr = c.createRadialGradient(0, 0, 0, 0, 0, 1);
+        [[0, 1], [.5, .85], [.75, .4], [1, 0]].forEach(([p, k]) => gr.addColorStop(p, `rgba(0,0,0,${a * k})`));
+        c.fillStyle = gr; c.fillRect(-1, -1, 2, 2); c.restore();
+      };
+      blob(0, -.2, 1.6, 2.9, .8); blob(0, 2.5, 1.4, .8, .6);           // floor, front wing
+      this.wheels.forEach(q => { const o = q.pivot.position; blob(o.x, o.z, .55, .72, .75); blob(o.x, o.z, .34, .34, .95); });   // tyres, darkest where they touch
     });
     map.anisotropy = 1;
-    const geo = new T.PlaneGeometry(2.7, 6.1); geo.rotateX(-Math.PI / 2);
-    const m = this.contact = new T.Mesh(geo, new T.MeshBasicMaterial({ map, transparent: true, opacity: LITE ? .85 : .6, depthWrite: false }));
+    const geo = new T.PlaneGeometry(W, L); geo.rotateX(-Math.PI / 2);
+    const m = this.contact = new T.Mesh(geo, new T.MeshBasicMaterial({ map, transparent: true, opacity: .95, depthWrite: false }));
     m.rotation.order = 'YXZ'; m.renderOrder = 1;
     this.scene.add(m);
     if (LITE) { this.carGroup.traverse(o => { o.castShadow = false; }); this.renderer.shadowMap.autoUpdate = false; }
+  }
+  /* ---------------- skid marks ---------------- */
+  /** one mesh holds every mark; when it is full the oldest marks are reused */
+  initSkids() {
+    const T = this.T, max = LITE ? 700 : 2400;
+    const map = this.tex(32, 128, (c, w, h) => {
+      for (let x = 0; x < w; x++) {                                    // soft edges, streaks along the tread
+        const e = Math.min(1, Math.min(x + .5, w - x - .5) / 5);
+        c.fillStyle = `rgba(255,255,255,${e * (.72 + Math.random() * .28)})`; c.fillRect(x, 0, 1, h);
+      }
+    });
+    const geo = new T.BufferGeometry(), at = (name, n) => { const a = new T.BufferAttribute(new Float32Array(max * 4 * n), n); a.setUsage(T.DynamicDrawUsage); geo.setAttribute(name, a); return a; };
+    const pos = at('position', 3), col = at('color', 4), uv = at('uv', 2), idx = new Uint16Array(max * 6);
+    for (let q = 0; q < max; q++) idx.set([0, 1, 2, 1, 3, 2].map(k => q * 4 + k), q * 6);
+    geo.setIndex(new T.BufferAttribute(idx, 1));
+    const mesh = new T.Mesh(geo, new T.MeshBasicMaterial({ map, color: 0x08080a, vertexColors: true, transparent: true, depthWrite: false, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 }));
+    mesh.frustumCulled = false; mesh.renderOrder = 0;
+    this.skids = { mesh, pos, col, uv, max, n: 0, last: [null, null, null, null] };
+    this.scene.add(mesh);
+  }
+  clearSkids() {
+    const k = this.skids; if (!k) return;
+    k.n = 0; k.last.fill(null); k.col.array.fill(0); k.col.needsUpdate = true;
+  }
+  /** lay rubber under each tyre that is braking hard, locked or sliding */
+  tickSkids() {
+    const k = this.skids, c = this.car; if (!k || this.replayMode || this.photo || this.paused) return;
+    const h = this.carGroup.rotation.y, sx = Math.sin(h), sz = Math.cos(h), edge = this.halfW + this.kerbW;
+    const brake = c.v > 4 ? clamp((c.brk - .6) / .35, 0, 1) * (.8 + .2 * (this.lock || 0)) : 0;
+    const slide = c.v > 6 ? clamp((Math.abs(c.beta) - .1) / .25, 0, 1) : 0, wash = c.v > 12 ? clamp((c.slip - .35) / .5, 0, 1) * .6 : 0;
+    this.wheels.forEach((w, n) => {
+      const o = w.pivot.position, x = c.x + sz * o.x + sx * o.z, z = c.z - sx * o.x + sz * o.z;
+      let a = w.front ? Math.max(brake, wash) : Math.max(brake * .7, slide);
+      const lat = (x - this.px[this.idx]) * this.nx[this.idx] + (z - this.pz[this.idx]) * this.nz[this.idx];
+      if (Math.abs(lat) > edge) a = 0;                                 // rubber only shows on tarmac and kerbs
+      a *= this.wet ? .35 : .95;
+      const p = k.last[n];
+      if (p) a = Math.max(a, p.a * .82);                               // fade out, no hard gaps when the pedal flutters
+      if (a < .04) { k.last[n] = null; return; }
+      const y = this.roadY(o.z) + (Math.abs(lat) > this.halfW ? .062 : .034);
+      if (!p) { k.last[n] = { x, y, z, a: 0, d: 0, ex: null }; return; }
+      const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz);
+      if (d < .35) return;
+      if (d > 8) { k.last[n] = null; return; }                         // the car was moved, not driven
+      const hw = w.front ? .15 : .19, ex = dz / d * hw, ez = -dx / d * hw, q = p.ex == null ? [ex, ez] : [p.ex, p.ez];
+      const v = (k.n++ % k.max) * 4, d1 = p.d + d;
+      k.pos.array.set([p.x - q[0], p.y, p.z - q[1], p.x + q[0], p.y, p.z + q[1], x - ex, y, z - ez, x + ex, y, z + ez], v * 3);
+      k.uv.array.set([0, p.d / 3, 1, p.d / 3, 0, d1 / 3, 1, d1 / 3], v * 2);
+      k.col.array.set([1, 1, 1, p.a, 1, 1, 1, p.a, 1, 1, 1, a, 1, 1, 1, a], v * 4);
+      [[k.pos, 3], [k.uv, 2], [k.col, 4]].forEach(([t, m]) => { t.addUpdateRange(v * m, 4 * m); t.needsUpdate = true; });
+      k.last[n] = { x, y, z, a, d: d1, ex, ez };
+    });
+  }
+  /** road height `s` metres ahead of the car's middle (negative: behind), measured along the car */
+  roadY(s = 0) {
+    const c = this.car, ci = this.idx || 0, N = this.N;
+    const t = ((c.x + Math.sin(c.h) * s - this.px[ci]) * this.tx[ci] + (c.z + Math.cos(c.h) * s - this.pz[ci]) * this.tz[ci]) / this.ds, f = Math.floor(t);
+    return this.yAt((ci + f + N * 2) % N, t - f);
   }
   /** Phones: every separate mesh costs time to draw, so join the still scenery into a few big ones.
    *  Pieces with the same finish are joined; plain colours are stored per corner, so they can differ. */
@@ -1885,7 +1952,7 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
     sc.updateMatrixWorld(true);
     // find what moves, blinks or hides by letting the world run for a moment
     const look = m => m.color ? [m.color.getHex(), m.emissive ? m.emissive.getHex() : 0, m.emissiveIntensity, m.opacity, m.map && m.map.offset.x + m.map.offset.y].join() : '';
-    const list = [], skipObj = new Set([this.carGroup, this.ghostCar, this.contact, this.sky, this.groundMesh]);
+    const list = [], skipObj = new Set([this.carGroup, this.ghostCar, this.contact, this.skids.mesh, this.sky, this.groundMesh]);
     const walk = o => { if (skipObj.has(o)) return; if (o.isMesh) list.push(o); o.children.forEach(walk); };
     sc.children.forEach(walk);
     const shown = o => { for (let q = o; q; q = q.parent) if (!q.visible) return false; return true; };
@@ -2183,6 +2250,7 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
     this.compoundsUsed = new Set([tc]); this.wallHits = 0;
     this.ax = 0; this.spinning = false; this.wrongShown = false; this.popT = 0; this.lastThr = 0;
     this.replayBuf = []; this.replayAcc = 0;
+    this.clearSkids();
     this.newLapLog(); this.coachLog = [];
     this.chalResult = null;
     this.ui.delta.classList.remove('show');
@@ -2863,16 +2931,20 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
     const vw = this.host.clientWidth, vh = this.host.clientHeight;
     if (vw !== this.viewW || vh !== this.viewH) this.onResize();
     const T = this.T, c = this.car, g = this.carGroup, u = this.ui;
-    const ci = this.idx || 0, N = this.N, nI = (ci + 1) % N;
-    const along = (c.x - this.px[ci]) * this.tx[ci] + (c.z - this.pz[ci]) * this.tz[ci];
-    const cy = this.carY = along >= 0 ? this.yAt(ci, clamp(along / this.ds, 0, 1)) : this.yAt((ci - 1 + N) % N, clamp(1 + along / this.ds, 0, 1));
-    const slope = (this.ty[nI] - this.ty[(ci - 1 + N) % N]) / (2 * this.ds);
-    const fwd = Math.sign(Math.sin(c.h) * this.tx[ci] + Math.cos(c.h) * this.tz[ci]) || 1;
-    g.position.set(c.x, cy, c.z);
+    // stand on the road: height under each axle, so all four tyres touch it on hills and crests too
+    const zF = this.wheels[0].pivot.position.z, zR = this.wheels[2].pivot.position.z, yF = this.roadY(zF), yR = this.roadY(zR);
+    const tilt = Math.atan((yF - yR) / (zF - zR)), cy = this.carY = yR - zR * (yF - yR) / (zF - zR);
+    const onKerb = Math.abs(this.lat || 0) > this.halfW - .8 && Math.abs(this.lat || 0) < this.halfW + this.kerbW && this.kerb[this.idx || 0];
+    // the body leans, dives and shivers over the bumps; the wheels stay down
+    const roll = clamp(-(this.yaw || 0) * c.v * .0016, -.035, .035), dive = clamp(c.brk * .012 - c.thr * .006, -.02, .02);
+    const run = c.spin * .36, rough = onKerb ? .012 : this.surface && this.surface !== 'road' ? .016 : .003;
+    const bump = (Math.sin(run * 1.7) + Math.sin(run * 2.9 + 1)) * .5 * rough * clamp(c.v / 40, 0, 1), lift = onKerb ? .035 : .014;
+    g.position.set(c.x, cy + lift + bump, c.z);
     g.rotation.order = 'YXZ';
     g.rotation.y = c.h + c.steer * c.slip * .18;
-    g.rotation.z = clamp(-(this.yaw || 0) * c.v * .0016, -.035, .035);
-    g.rotation.x = clamp(c.brk * .012 - c.thr * .006, -.02, .02) - Math.atan(slope * fwd);
+    g.rotation.z = roll;
+    g.rotation.x = dive - tilt;
+    this.wheels.forEach(w => { const o = w.pivot.position; if (w.y0 == null) w.y0 = o.y; o.y = w.y0 - o.x * roll + o.z * dive - bump; });
     const maxSteer = lerp(.5, .075, clamp(c.v / 75, 0, 1));
     c.spin += c.v * dt / .36;
     this.wheels.forEach(w => { w.spin.rotation.x = c.spin; if (w.front) w.pivot.rotation.y = c.steer * maxSteer * 1.4; });
@@ -2898,7 +2970,8 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
     if (this.world) this.world.tick(dt);
     if (this.steerWheel) this.steerWheel.rotation.z = lerp(this.steerWheel.rotation.z, -c.steer * 1.6, .3);
     // brake lights; in the rain the rear light stays flashing, as the rules require
-    this.contact.position.set(c.x, cy + .065, c.z); this.contact.rotation.set(g.rotation.x, g.rotation.y, 0);
+    this.contact.position.set(c.x, cy + (onKerb ? .085 : .06), c.z); this.contact.rotation.set(-tilt, g.rotation.y, 0);
+    this.tickSkids();
     this.rearLight.emissiveIntensity = (c.brk > .1 || this.state === 'grid' || this.wet) ? (Math.floor(performance.now() / 120) % 2 ? 4 : 0) : 0;
     // sun follows car so shadows stay crisp
     // (centred ahead of the car, and moved in whole shadow pixels so edges don't shimmer)
