@@ -82,11 +82,15 @@ function linkTerms(root, used = new Set()) {
     tip.classList.toggle('below', !above);
   }
   function hide() { cur = null; tip.classList.remove('show'); }
-  document.addEventListener('mouseover', e => { const el = e.target.closest('.gl-term'); if (el) show(el); });
+  // a tap also sends hover and focus events first: ignore those, so the tap itself opens and closes the tip
+  let touch = false;
+  document.addEventListener('pointerdown', e => { touch = e.pointerType !== 'mouse'; }, true);
+  document.addEventListener('keydown', () => { touch = false; }, true);
+  document.addEventListener('mouseover', e => { const el = !touch && e.target.closest('.gl-term'); if (el) show(el); });
   document.addEventListener('mouseout', e => { if (e.target.closest('.gl-term')) hide(); });
-  document.addEventListener('focusin', e => { if (e.target.classList.contains('gl-term')) show(e.target); });
+  document.addEventListener('focusin', e => { if (!touch && e.target.classList.contains('gl-term')) show(e.target); });
   document.addEventListener('focusout', e => { if (e.target.classList.contains('gl-term')) hide(); });
-  document.addEventListener('click', e => { const el = e.target.closest('.gl-term'); if (el) { cur === el ? hide() : show(el); } else hide(); });
+  document.addEventListener('click', e => { const el = e.target.closest('.gl-term'); if (el) { cur === el && touch ? hide() : show(el); } else hide(); });
   addEventListener('scroll', hide, { passive: true });
 })();
 
@@ -184,7 +188,7 @@ function runLoader() {
   const bar = $('#ldBar'), status = $('#ldStatus'), rpmEl = $('#ldRpm'), gearEl = $('#ldGear');
   const needle = $('#tachoNeedle'), arc = $('#tachoArc');
   const msgs = ['WARMING UP TYRES…', 'FIRING UP POWER UNIT…', 'LOADING TELEMETRY…', 'MAPPING 24 CIRCUITS…', 'BRIEFING 22 DRIVERS…', 'FORMATION LAP COMPLETE'];
-  const DUR = 1500;
+  const DUR = isFine ? 1500 : 800;          // phones are slower to open, so their intro is shorter
   let start = performance.now(), done = false, pageLoaded = document.readyState === 'complete';
   window.addEventListener('load', () => pageLoaded = true);
   let rpm = 3000, gear = 0;
@@ -192,7 +196,7 @@ function runLoader() {
   function frame(now) {
     if (done) return;
     let p = clamp((now - start) / DUR, 0, 1);
-    if (!pageLoaded) p = Math.min(p, .9);
+    if (!pageLoaded && now - start < 2500) p = Math.min(p, .9);   // a slow file must not hold the page back
     bar.style.width = (p * 100) + '%';
     const lit = Math.floor(p * 5 + 0.0001);
     cols.forEach((c, i) => c.classList.toggle('on', i < lit));
@@ -214,7 +218,7 @@ function runLoader() {
     done = true;
     cols.forEach(c => c.classList.add('on'));
     status.textContent = 'ALL LIGHTS ON…';
-    const hold = 250 + Math.random() * 350;
+    const hold = isFine ? 250 + Math.random() * 350 : 150;
     setTimeout(lightsOut, hold);
   }
   let out = false;
@@ -237,7 +241,7 @@ function runLoader() {
       loader.classList.add('exit');
       revealPage();
       boostWarp(4);
-    }, 800);
+    }, isFine ? 800 : 550);
     setTimeout(() => loader.remove(), 2000);
   }
   $('#ldSkip').addEventListener('click', () => { done = true; lightsOut(); });
@@ -256,7 +260,22 @@ function startIntro() {
   if (seen || deep || matchMedia('(prefers-reduced-motion: reduce)').matches) {
     $('#loader').remove();
     revealPage();
+    if (deep) goToHash();
   } else runLoader();
+}
+/* open on the linked section. The browser's own jump is lost while the page is still taking shape, so
+   repeat it as the fonts and layout settle, until the reader touches the page */
+function goToHash() {
+  let el = null;
+  try { el = document.getElementById(decodeURIComponent(location.hash.slice(1))); } catch (e) {}
+  if (!el) return;
+  let stop = false;
+  const go = () => { if (!stop) el.scrollIntoView({ behavior: 'instant', block: 'start' }); };
+  ['pointerdown', 'touchstart', 'wheel', 'keydown'].forEach(ev => addEventListener(ev, () => { stop = true; }, { once: true, passive: true, capture: true }));
+  go(); requestAnimationFrame(go);
+  addEventListener('load', go, { once: true });
+  if (document.fonts) document.fonts.ready.then(go);
+  [150, 500, 1000, 1800].forEach(ms => setTimeout(go, ms));
 }
 
 /* =========================================================
@@ -264,6 +283,7 @@ function startIntro() {
    ========================================================= */
 const warp = $('#warp'), wctx = warp.getContext('2d');
 let W, H, DPR, stars = [], warpSpeed = 1, warpBoost = 0, mouse = { x: .5, y: .5 };
+// measuring the page makes the browser lay all of it out, so the first size is read once it has been drawn
 function sizeWarp() {
   DPR = Math.min(2, devicePixelRatio || 1);
   W = warp.clientWidth; H = warp.clientHeight;
@@ -300,7 +320,8 @@ function drawWarp() {
   }
 }
 addEventListener('resize', sizeWarp);
-sizeWarp(); drawWarp();
+W = screen.width; H = screen.height; DPR = 1;
+requestAnimationFrame(sizeWarp); drawWarp();
 
 /* split hero title into chars */
 $$('[data-split]').forEach(el => {
@@ -357,8 +378,10 @@ addEventListener('scroll', () => {
   lastY = y;
   prog.style.transform = `scaleX(${y / (document.documentElement.scrollHeight - innerHeight)})`;
 }, { passive: true });
-$('#burger').addEventListener('click', () => $('.nav-links').classList.toggle('open'));
-$$('.nav-links a').forEach(a => a.addEventListener('click', () => $('.nav-links').classList.remove('open')));
+const menuOpen = on => { $('.nav-links').classList.toggle('open', on); $('#burger').setAttribute('aria-expanded', on); };
+$('#burger').addEventListener('click', () => menuOpen(!$('.nav-links').classList.contains('open')));
+$$('.nav-links a').forEach(a => a.addEventListener('click', () => menuOpen(false)));
+document.addEventListener('pointerdown', e => { if (!e.target.closest('.nav-links, #burger')) menuOpen(false); });
 let activeSec = null;
 const secObs = new IntersectionObserver(entries => {
   entries.forEach(e => {
@@ -406,6 +429,7 @@ WEEKEND.forEach((w, i) => {
   b.addEventListener('click', () => selectWeekend(i));
   wkTrack.appendChild(b);
 });
+let wkSeen = false;
 function selectWeekend(i) {
   $$('.wk-item').forEach((b, j) => b.classList.toggle('active', i === j));
   const w = WEEKEND[i];
@@ -415,8 +439,22 @@ function selectWeekend(i) {
   wkDetail.innerHTML = `<div class="big-icon">${w.icon}</div><h4>${w.title}</h4><p>${w.d}</p>${extra}`;
   linkTerms(wkDetail);
 }
+/* keep the box as tall as its longest slide, so the page below never moves when it changes */
+function fitWeekend() {
+  const now = Math.max(0, $$('.wk-item').findIndex(b => b.classList.contains('active')));
+  wkDetail.style.minHeight = '';
+  let h = 0;
+  WEEKEND.forEach((w, i) => { selectWeekend(i); h = Math.max(h, wkDetail.scrollHeight); });
+  selectWeekend(now);
+  wkDetail.style.minHeight = Math.ceil(h) + 2 + 'px';
+}
 selectWeekend(0);
+setTimeout(fitWeekend, 300);
+if (document.fonts) document.fonts.ready.then(fitWeekend);
+{ let w = 0, t; addEventListener('resize', () => { if (innerWidth === w) return; w = innerWidth; clearTimeout(t); t = setTimeout(fitWeekend, 200); }); }
+new IntersectionObserver(e => { wkSeen = e[0].isIntersecting; }).observe(wkDetail);
 let wkAuto = setInterval(() => {
+  if (!wkSeen) return;
   const i = $$('.wk-item').findIndex(b => b.classList.contains('active'));
   selectWeekend((i + 1) % WEEKEND.length);
 }, 4500);
@@ -439,11 +477,25 @@ let currentPart = null;
 paintCar($('#carBig'), '#e10600', '#ffffff', '#ffd400');
 paintCar($('.hero-car'), '#e10600', '#ffffff', '#ffd400');
 $('#hotspots').innerHTML = ANATOMY.map(p => `<button class="hotspot" data-id="${p.id}" style="left:${p.x}%;top:${p.y}%"><span>${p.name}</span></button>`).join('');
-$$('.hotspot').forEach(h => h.addEventListener('click', () => showPart(h.dataset.id)));
+// the dots sit close together on a phone: a tap anywhere on the car picks the nearest one
+$('.car-frame').addEventListener('click', e => {
+  let best = null, bd = 44;
+  $$('.hotspot').forEach(h => { const r = h.getBoundingClientRect(), d = Math.hypot(e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2); if (d < bd) { bd = d; best = h; } });
+  const hit = isFine ? e.target.closest('.hotspot') : best;
+  if (hit) showPart(hit.dataset.id);
+  else if (e.detail === 0 && e.target.closest('.hotspot')) showPart(e.target.closest('.hotspot').dataset.id);
+});
+$('#partChips').innerHTML = ANATOMY.map(p => `<button data-id="${p.id}">${p.name}</button>`).join('');
+$('#partChips').addEventListener('click', e => { const b = e.target.closest('button'); if (b) showPart(b.dataset.id); });
+let pageOut = false; setTimeout(() => { pageOut = true; }, 500);   // nothing to scroll to before the page is drawn
 function showPart(id, silent) {
   currentPart = id;
   const i = ANATOMY.findIndex(p => p.id === id), p = ANATOMY[i];
   $$('.hotspot').forEach(h => h.classList.toggle('active', h.dataset.id === id));
+  $$('#partChips button').forEach(b => {
+    b.classList.toggle('active', b.dataset.id === id);
+    if (b.dataset.id === id && pageOut) { const l = $('#partChips'); l.scrollTo({ left: b.offsetLeft - l.offsetLeft - (l.clientWidth - b.offsetWidth) / 2, behavior: 'smooth' }); }
+  });
   panel.innerHTML = `<div class="pp-content">
     <div class="pp-tag">COMPONENT ${String(i + 1).padStart(2, '0')} / ${String(ANATOMY.length).padStart(2, '0')}</div>
     <h3>${p.name}</h3>
@@ -496,7 +548,7 @@ $('#airBtn').addEventListener('click', () => {
     return { x: initial ? Math.random() * 1150 - 100 : -100 - Math.random() * 100, y0: under ? 258 + Math.random() * 14 : -10 + Math.random() * 250, under, trail: [] };
   }
   for (let i = 0; i < 90; i++) parts.push(spawn(true));
-  size(); addEventListener('resize', size);
+  setTimeout(size, 200); addEventListener('resize', size);
   function step() {
     requestAnimationFrame(step);
     if (!carStage.classList.contains('air')) return;
@@ -720,7 +772,7 @@ $('#tvDrive').addEventListener('click', () => {
   tTrail.style.strokeDashoffset = A.len * (1 - k / A.samples.length);
   $('#tvTimer').textContent = fmtLap(el * A.lap);
 })();
-selectTrack(0);
+setTimeout(() => { if (!$('.tl-btn.active')) selectTrack(0); }, 400);
 
 /* =========================================================
    STRATEGY SIMULATOR
@@ -861,7 +913,7 @@ selectTrack(0);
   function start() {
     state = 'arming'; box.classList.remove('jump', 'goflash');
     cols.forEach(c => c.classList.remove('on'));
-    msg.innerHTML = 'WAIT FOR IT…<small>Don\'t click until the lights go out</small>';
+    msg.innerHTML = 'WAIT FOR IT…<small>Hold back until the lights go out</small>';
     cols.forEach((c, i) => timers.push(setTimeout(() => { c.classList.add('on'); if (Engine.on) { Engine.init(); Engine.rev('blip'); } }, 900 * (i + 1))));
     timers.push(setTimeout(() => {
       cols.forEach(c => c.classList.remove('on'));
@@ -872,7 +924,7 @@ selectTrack(0);
     if (state === 'idle' || state === 'result') return start();
     if (state === 'arming') {
       clear(); state = 'result'; cols.forEach(c => c.classList.remove('on')); box.classList.add('jump');
-      msg.innerHTML = '🚨 JUMP START!<small>That\'s a 5-second penalty. Click to try again</small>';
+      msg.innerHTML = '🚨 JUMP START!<small>That\'s a 5-second penalty. Tap to try again</small>';
       return;
     }
     if (state === 'go') {
@@ -881,10 +933,13 @@ selectTrack(0);
       $('#rLast').textContent = rt.toFixed(3);
       if (!best || rt < best) { best = rt; localStorage.setItem('pw-react', rt); $('#rBest').textContent = rt.toFixed(3); }
       const verdict = rt < .2 ? 'WORLD CHAMPION REFLEXES 🏆' : rt < .26 ? 'F1 GRADE ⚡' : rt < .35 ? 'F2 MATERIAL' : rt < .5 ? 'GOOD ROAD DRIVER' : 'STILL ON THE GRID 🐢';
-      msg.innerHTML = `${rt.toFixed(3)}s<small>${verdict} · click to go again</small>`;
+      msg.innerHTML = `${rt.toFixed(3)}s<small>${verdict} · tap to go again</small>`;
     }
   }
-  box.addEventListener('pointerdown', hit);
+  // reacting counts from the moment of the press; starting waits for a full tap, so scrolling past never starts it
+  let used = false;
+  box.addEventListener('pointerdown', () => { used = state === 'arming' || state === 'go'; if (used) hit(); });
+  box.addEventListener('click', () => { if (!used) hit(); used = false; });
   addEventListener('keydown', e => {
     if (e.code !== 'Space' || document.body.classList.contains('in-game')) return;
     const r = box.getBoundingClientRect();

@@ -11,11 +11,15 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="PITWALL">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
 <meta name="theme-color" content="#101018">
 <link rel="manifest" href="drive.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Titillium+Web:wght@300;400;600;700;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=25">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- fonts load in the background, so a slow connection does not hold the page back -->
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Titillium+Web:wght@300;400;600;700;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<noscript><link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Titillium+Web:wght@300;400;600;700;900&display=swap" rel="stylesheet"></noscript>
+<link rel="stylesheet" href="css/style.css?v=26">
 </head>
 <body class="page-drive">
 
@@ -38,7 +42,7 @@
     <li><a href="index.html#quiz">Quiz</a></li>
   </ul>
   <a href="drive.html" class="nav-drive-btn active">🏎 Drive</a>
-  <button class="burger" id="burger"><i></i><i></i><i></i></button>
+  <button class="burger" id="burger" aria-label="Menu" aria-expanded="false"><i></i><i></i><i></i></button>
 </nav>
 
 <main>
@@ -83,6 +87,10 @@
       <button class="btn btn-red ds-start magnetic" id="dsStart">Lights out <span>→</span></button>
       <button class="btn btn-ghost ds-demo" id="dsDemo">👀 Watch an AI demo lap</button>
       <p class="ds-app-tip" id="dsAppTip" hidden><b>Want full screen on iPhone?</b> Tap Share, then Add to Home Screen, and open PITWALL from the new icon. If you see "Open as Web App", keep it on.</p>
+      <div class="ds-touch">
+        <span><b>◀ ▶</b> Steer with your left thumb</span><span><b>GAS</b> and <b>BRAKE</b> with your right</span>
+        <span><b>GAS + BOOST</b> Slide up from GAS to use the battery</span><span><b>BOX</b> Pit stop at the end of the lap</span><span>Turn the phone sideways for a wider view</span>
+      </div>
       <div class="ds-keys">
         <span><kbd>↑</kbd><kbd>W</kbd> Throttle</span><span><kbd>↓</kbd><kbd>S</kbd> Brake</span><span><kbd>←</kbd><kbd>→</kbd> Steer</span>
         <span><kbd>Shift</kbd> Boost</span><span><kbd>Q</kbd> ERS mode</span><span><kbd>B</kbd> Box (pit)</span><span><kbd>C</kbd> Camera</span><span><kbd>V</kbd> Mirror</span><span><kbd>R</kbd> Reset</span><span><kbd>Esc</kbd> Pause</span><span><kbd>M</kbd> Sound</span>
@@ -94,12 +102,14 @@
     <div class="dc-grid" id="dsChallenges"></div>
   </div>
 </section>
+<!-- phones: start from anywhere on the page -->
+<div class="ds-quick" id="dsQuick"><div><small>READY TO RACE</small><b id="dqTrack"></b></div><button class="btn btn-red" id="dqStart">Lights out <span>→</span></button></div>
 </main>
 
 <!-- ================= GAME OVERLAY ================= -->
 <div id="game" class="game">
   <div class="g-canvas" id="gCanvas"></div>
-  <div class="g-loading" id="gLoading"><div class="g-spin"></div><span>BUILDING CIRCUIT…</span></div>
+  <div class="g-loading" id="gLoading"><div class="g-spin"></div><span>BUILDING CIRCUIT…</span><button class="btn btn-ghost" id="gLoadCancel">Cancel</button></div>
   <div class="g-hud" id="gHud">
     <div class="g-top">
       <div class="g-box"><small>LAP</small><b id="gLap">1/3</b></div>
@@ -130,7 +140,7 @@
   </div>
   <div class="g-touch" id="gTouch">
     <div class="tp-left"><button id="gReset" class="tb-sm" aria-label="Put the car back on track">↺ RESET</button><button id="gBox" class="tb-sm" aria-label="Call a pit stop">🔧 BOX</button><button data-k="left" aria-label="Steer left">◀</button><button data-k="right" aria-label="Steer right">▶</button></div>
-    <div class="tp-right"><button data-k="boost" class="tb-boost">⚡ BOOST</button><button data-k="down" class="tb-brake">BRAKE</button><button data-k="up" class="tb-gas">GAS</button></div>
+    <div class="tp-right"><button data-k="boost" class="tb-boost" aria-label="Accelerate with battery boost">⚡ GAS + BOOST</button><button data-k="down" class="tb-brake">BRAKE</button><button data-k="up" class="tb-gas">GAS</button></div>
   </div>
   <div class="g-replay" id="gReplay">
     <span class="gr-tag">● REPLAY</span>
@@ -140,7 +150,7 @@
     <button data-r="exit">Exit</button>
   </div>
   <div class="g-photo" id="gPhoto">
-    <span class="gr-tag">📷 PHOTO MODE</span><small>Drag to orbit · scroll to zoom</small>
+    <span class="gr-tag">📷 PHOTO MODE</span><small>Drag to orbit · pinch or scroll to zoom</small>
     <label>FOV <input type="range" data-p="fov" min="15" max="90" value="45"></label>
     <button data-p="hud">Show HUD</button><button data-p="save">Save photo</button><button data-p="exit">Exit</button>
   </div>
@@ -151,7 +161,7 @@
   <div class="ft-chequer"></div>
   <div class="ft-inner">
     <div class="logo">PIT<span>WALL</span></div>
-    <p>An unofficial fan-made learning project. Not affiliated with Formula 1, the FIA or any team. Team names are used for identification only. Figures reflect the 2026 regulations and results up to the end of the 2025 season.</p>
+    <p>An unofficial fan-made learning project. Not affiliated with Formula 1, the FIA or any team. Team names are used for identification only. Figures reflect the 2026 regulations and results up to the end of the 2026 season.</p>
     <p class="ft-credits">Driving-game audio: recordings by <a href="https://commons.wikimedia.org/wiki/User:Edvvc" target="_blank" rel="noopener">Edvvc (Ed Pond)</a> on Wikimedia Commons: <a href="https://commons.wikimedia.org/wiki/File:Red_Bull-Cosworth_RB1_(2005).ogg" target="_blank" rel="noopener">Red Bull RB1</a>, <a href="https://commons.wikimedia.org/wiki/File:Williams-Cosworth_FW32_(2010).ogg" target="_blank" rel="noopener">Williams FW32</a>, <a href="https://commons.wikimedia.org/wiki/File:Red-Bull-Cosworth-STR1-2006-David-Coulthard.ogg" target="_blank" rel="noopener">Toro Rosso STR1</a>, <a href="https://commons.wikimedia.org/wiki/File:F1-start-echoing-in-the-grounds-of-Goodwood-House.ogg" target="_blank" rel="noopener">Goodwood start</a>. Licensed <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a>, converted to MP3, then cut into loops and pitch-shifted in the browser.</p>
     <p class="ft-credits">Driving-game car: <a href="https://sketchfab.com/3d-models/f1-2022-free-013c9e89d2244e37924031dfe4ccf4c3" target="_blank" rel="noopener">"F1 2022 {FREE!!}"</a> by <a href="https://sketchfab.com/3dblender_1" target="_blank" rel="noopener">3dblender_1</a> on Sketchfab, licensed <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Repainted in team colours, with the rear-wing flap split off and a driver helmet added.</p>
     <a href="index.html" class="btn btn-ghost">← Back to PITWALL</a>
@@ -228,10 +238,10 @@
 </svg>
 
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
-<script src="js/data.js?v=11"></script>
-<script src="js/drive-page.js?v=12"></script>
+<script src="js/data.js?v=14"></script>
+<script src="js/drive-page.js?v=13"></script>
 <script src="js/circuits.js?v=1"></script>
 <script src="js/world.js?v=18"></script>
-<script src="js/drive.js?v=34"></script>
+<script src="js/drive.js?v=37"></script>
 </body>
 </html>

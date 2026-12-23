@@ -22,7 +22,9 @@ const loadThree = () => threeP || (threeP = import(THREE_URL).catch(e => { three
    Loaded once, flattened into game space (front = +z, ground = y 0) and
    split into body panels, wheels, steering wheel and the rear-wing flap.
    If it fails to load, the game falls back to the simple built-in car. */
-const CAR_URL = 'models/f1-2022.glb';
+const CAR_URL = 'models/f1-2022-lite.glb';           // made from f1-2022.glb by tools/build-lite-assets.mjs
+// phones and tablets: cheaper shadows, paint and depth buffer
+const LITE = matchMedia('(pointer: coarse)').matches;
 const GLTF_URL = 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
 let carP = null;
 const BODY_NODES = ['Cube_3', 'Cube009_12', 'Cube008_13'];            // nose + tub, sidepods, engine cover
@@ -130,7 +132,7 @@ const CHALLENGES = [
   { id: 'monaco', title: 'Barrier-free Monaco', lesson: ['tracks', 'Tracks'], desc: 'Three laps of Monaco without touching a wall.',
     setup: { track: 'mco', laps: 3 }, live: g => `Wall contacts ${g.wallHits}`,
     check: g => g.wallHits === 0 || `${g.wallHits} wall contact${g.wallHits > 1 ? 's' : ''}` },
-  { id: 'strategy', title: 'Two-compound strategy', lesson: ['strategy', 'Strategy'], desc: 'Race five laps in the dry and use two different dry compounds. Press B to box at the end of a lap.',
+  { id: 'strategy', title: 'Two-compound strategy', lesson: ['strategy', 'Strategy'], desc: 'Race five laps in the dry and use two different dry compounds. Press B (or tap BOX) to box at the end of a lap.',
     setup: { laps: 5, weather: 'dry' }, live: g => `Compounds used: ${[...g.compoundsUsed].join(' + ')}`,
     check: g => [...g.compoundsUsed].filter(c => DRY_TYRES.includes(c)).length >= 2 || 'Only one dry compound used' },
   { id: 'rain', title: 'Rain master', lesson: ['tyres', 'Tyres'], desc: 'Set a clean lap at a wet Silverstone on intermediates or full wets.',
@@ -177,7 +179,7 @@ function buildLine(T, tr) {
   if (lineCache.has(tr.id)) return lineCache.get(tr.id);
   let raw = trackOutline(tr).map(([x, y]) => new T.Vector3(x - 50, 0, y - 50));
   const L0 = new T.CatmullRomCurve3(raw, true, 'centripetal').getLength();
-  const S = tr.len * 1000 * SCALE / L0;
+  const S = (tr.simLen || tr.len) * 1000 * SCALE / L0;
   raw = raw.map(p => p.multiplyScalar(S));
   let curve = new T.CatmullRomCurve3(raw, true, 'centripetal');
   if (SPREAD[tr.id]) curve = spreadLine(T, curve, SPREAD[tr.id]);
@@ -373,6 +375,7 @@ function syncSetup() {
   paintSvg($('#dspCar'), team);
   $('#dspTeam').textContent = team.full;
   $('#dspTrack').textContent = t.gp;
+  $('#dqTrack').textContent = `${t.gp} · ${team.name}`;
   $('#dspMeta').textContent = `${t.circuit} · ${t.turns} corners · ${sel.laps} lap${sel.laps > 1 ? 's' : ''}${NIGHT.includes(t.id) ? ' · Night race' : ''}${sel.weather === 'wet' ? ' · Wet' : ''}${ELEV[t.id] ? ' · Hilly' : ''}`;
   $('#dspBest').textContent = fmt(+localStorage.getItem(bestKey()) || null);
   $('#dsModeNote').innerHTML = (sel.mode === 'rookie'
@@ -402,7 +405,7 @@ syncSetup();
    by Edvvc). Seamless loops are cut from them at load time and
    pitch-shifted with the engine revs.
    ========================================================= */
-const AUDIO_FILES = { v10: 'audio/engine-v10.mp3', v8: 'audio/engine-v8.mp3', tyre: 'audio/tyres-burnout.mp3', start: 'audio/race-start.mp3' };
+const AUDIO_FILES = { v10: 'audio/clips/engine-v10.mp3', v8: 'audio/clips/engine-v8.mp3', tyre: 'audio/clips/tyres-burnout.mp3', grid: 'audio/clips/grid.mp3', start: 'audio/clips/field-launch.mp3' };
 let audioBankP = null, audioCtx = null;
 let gameSound = localStorage.getItem('pw-game-sound') !== 'off';
 
@@ -452,10 +455,10 @@ function loadAudio() {
     const raw = Object.fromEntries(list);
     return {
       ctx,
-      idle: makeLoop(ctx, raw.v8, 1.0, 2.4, .3),      // Williams FW32 V8 sitting on the line
-      high: makeLoop(ctx, raw.v10, 18.3, 1.0, .2),    // Red Bull RB1 V10 at full chat
-      tyre: makeLoop(ctx, raw.tyre, 18.1, 1.4, .25),  // Toro Rosso STR1 burnout squeal
-      grid: makeLoop(ctx, raw.start, .4, 5.4, .6),    // Goodwood ambience
+      idle: makeLoop(ctx, raw.v8, .5, 2.4, .3),      // Williams FW32 V8 sitting on the line
+      high: makeLoop(ctx, raw.v10, .5, 1.0, .2),    // Red Bull RB1 V10 at full chat
+      tyre: makeLoop(ctx, raw.tyre, .5, 1.4, .25),  // Toro Rosso STR1 burnout squeal
+      grid: makeLoop(ctx, raw.grid, .4, 5.4, .6),    // Goodwood ambience
       start: raw.start,
       noise: noiseBuffer(ctx),
     };
@@ -563,7 +566,7 @@ class GameAudio {
     const ctx = this.ctx, s = ctx.createBufferSource(), g = ctx.createGain(), t = ctx.currentTime;
     s.buffer = this.bank.start; s.connect(g); g.connect(this.master);
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.55, t + .15); g.gain.setTargetAtTime(0, t + 3.5, 1.2);
-    s.start(t, 15.6, 7); this.srcs.push(s); this.nodes.push(g);
+    s.start(t, .5, 7); this.srcs.push(s); this.nodes.push(g);
   }
   thud() {
     const ctx = this.ctx, s = ctx.createBufferSource(), lp = ctx.createBiquadFilter(), g = ctx.createGain(), t = ctx.currentTime;
@@ -601,6 +604,24 @@ overlay.addEventListener('touchstart', e => {
 const vpMeta = $('meta[name=viewport]'), vpPage = vpMeta.content;
 const lockZoom = on => { vpMeta.content = on ? 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover' : vpPage; };
 
+/** Run fn on a tap or click. Browsers send no click for a finger that taps while another one is
+ *  held down (GAS, say), so touches are handled directly; mouse and keyboard still use click. */
+function onTap(el, fn, o = {}) {
+  let start = null;
+  el.addEventListener('touchstart', e => { const t = e.changedTouches[0]; start = { id: t.identifier, x: t.clientX, y: t.clientY }; }, { ...o, passive: true });
+  el.addEventListener('touchcancel', () => { start = null; }, o);
+  el.addEventListener('touchend', e => {
+    const t = start && [...e.changedTouches].find(q => q.identifier === start.id);
+    if (!t) return;
+    const moved = Math.hypot(t.clientX - start.x, t.clientY - start.y);
+    start = null;
+    if (!e.cancelable) return;       // the browser took it as a scroll
+    e.preventDefault();              // no second, emulated click
+    if (moved < 24) fn(e);
+  }, o);
+  el.addEventListener('click', fn, o);
+}
+
 /* ---------- full screen ---------- */
 // iPhone browsers may not offer this for a page: there the button stays hidden and the setup page
 // explains the Home Screen app instead, which opens without browser bars
@@ -618,13 +639,46 @@ const syncFull = () => {
   fullBtn.setAttribute('aria-label', fullOn() ? 'Exit full screen' : 'Full screen');
 };
 fullBtn.hidden = !canFull;
-fullBtn.addEventListener('click', () => setFull(!fullOn()));
+onTap(fullBtn, () => setFull(!fullOn()));
 ['fullscreenchange', 'webkitfullscreenchange'].forEach(ev => document.addEventListener(ev, syncFull));
 const inApp = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 $('#dsAppTip').hidden = canFull || inApp || !/iPhone|iPod/.test(navigator.userAgent);
 
 let game = null;
+/** let the browser draw and answer taps between two pieces of heavy work */
+const breathe = () => new Promise(r => setTimeout(r, 0));
+
+/* ---------- keep the screen on while driving ---------- */
+let wakeLock = null, wakeWant = false;
+async function keepAwake(on) {
+  wakeWant = on;
+  if (!on) { if (wakeLock) wakeLock.release().catch(() => {}); wakeLock = null; return; }
+  if (wakeLock || !navigator.wakeLock || document.hidden) return;
+  try {
+    const l = await navigator.wakeLock.request('screen');
+    if (!wakeWant || wakeLock) return void l.release().catch(() => {});
+    wakeLock = l; l.addEventListener('release', () => { if (wakeLock === l) wakeLock = null; });
+  } catch (e) { /* battery saver: the phone's own setting applies */ }
+}
+
+/* ---------- the phone's Back button: pause first, then leave the game ---------- */
+const inHist = () => !!(history.state && history.state.pwGame);
+const markHist = () => { if (!inHist()) history.pushState({ pwGame: true }, ''); };
+addEventListener('popstate', () => {
+  if (!overlay.classList.contains('open') || inHist()) return;
+  const g = game;
+  if (g && g.ready) {
+    if (g.photo) { g.exitPhoto(); return markHist(); }
+    if (g.replayMode) { g.exitReplay(); return markHist(); }
+    if (!g.paused && g.state !== 'done') { g.togglePause(); return markHist(); }
+  }
+  closeGame();
+});
+let loadId = 0;                 // goes up whenever a load is started or cancelled
+$('#gLoadCancel').addEventListener('click', () => closeGame());
 $('#dsStart').addEventListener('click', () => startGame(false));
+$('#dqStart').addEventListener('click', () => startGame(false));
+new IntersectionObserver(e => $('#dsQuick').classList.toggle('off', e[0].isIntersecting || e[0].boundingClientRect.top < 0)).observe($('#dsStart'));
 $('#dsDemo').addEventListener('click', () => startGame(true));
 
 /* ---------- challenges list ---------- */
@@ -643,29 +697,29 @@ function renderChallenges() {
 }
 
 async function startGame(ai, chId = null) {
-  lockZoom(true);
+  const id = ++loadId, alive = () => id === loadId;
+  lockZoom(true); markHist();
+  if (game) { game.destroy(); game = null; }
   overlay.classList.add('open');
   document.body.classList.add('in-game');
   document.body.style.overflow = 'hidden';
   $('#gPanel').classList.remove('show');
-  const ld = $('#gLoading');
-  ld.classList.add('show');
-  $('span', ld).textContent = 'BUILDING CIRCUIT…';
+  const ld = $('#gLoading'), say = t => { $('span', ld).textContent = t; };
+  ld.classList.add('show'); ld.classList.remove('failed');
+  say('LOADING…');
+  const fail = t => { say(t); ld.classList.add('failed'); $('#gLoadCancel').textContent = 'Back'; };
+  $('#gLoadCancel').textContent = 'Cancel';
   const audioP = loadAudio(); // start inside the click so the browser allows sound
-  let T, bank;
-  let car = null;
+  let T, bank, car;
   try {
-    [T, bank] = await Promise.all([loadThree(), audioP]);
-    $('span', ld).textContent = 'ROLLING THE CAR OUT…';
-    car = await loadCarModel(T);
+    const threeP = loadThree();
+    [T, bank, car] = await Promise.all([threeP, audioP, threeP.then(loadCarModel)]);
   }
-  catch (e) {
-    $('span', ld).innerHTML = 'Could not load the 3D engine. Check your internet connection.<br><button class="btn btn-ghost" id="gFailClose">Back</button>';
-    $('#gFailClose').addEventListener('click', closeGame);
-    return;
-  }
+  catch (e) { if (alive()) fail('Could not load the 3D engine. Check your internet connection.'); return; }
+  if (!alive()) return;
+  say('BUILDING CIRCUIT…');
   await new Promise(r => setTimeout(r, 40));
-  if (game) game.destroy();
+  if (!alive()) return;
   const ch = chId ? CHALLENGES.find(c => c.id === chId) : null, opt = { ...sel, ai, challenge: ch };
   if (ch) {
     const cs = ch.setup;
@@ -673,23 +727,33 @@ async function startGame(ai, chId = null) {
     ['laps', 'weather', 'tyre'].forEach(k => { if (cs[k] != null) opt[k] = cs[k]; });
     if (cs.weather === 'dry' && !DRY_TYRES.includes(opt.tyre)) opt.tyre = 'M';
   }
-  try { game = new Game(T, opt, bank, car); window.__pwGame = game; }
+  let g = null;
+  try {
+    g = new Game(T, opt, bank, car);
+    g.reload = () => startGame(ai, chId);
+    if (!await g.build(alive)) return g.destroy();
+  }
   catch (e) {
     console.error(e);
-    $('span', ld).innerHTML = 'Your browser could not start WebGL.<br><button class="btn btn-ghost" id="gFailClose">Back</button>';
-    $('#gFailClose').addEventListener('click', closeGame);
+    if (g) { try { g.destroy(); } catch (e2) { /* half built */ } }
+    if (alive()) fail('Your browser could not start the 3D graphics.');
     return;
   }
+  game = g; window.__pwGame = g; g.ready = true;
   ld.classList.remove('show');
+  if (document.hidden) g.togglePause(); else keepAwake(true);
 }
 function closeGame() {
+  loadId++;
   lockZoom(false);
   setFull(false);
+  keepAwake(false);
   if (game) { game.destroy(); game = null; }
   overlay.classList.remove('open');
   document.body.classList.remove('in-game');
   document.body.style.overflow = '';
   $('#gLoading').classList.remove('show');
+  if (inHist()) history.back();         // drop the entry the game added
   syncSetup();
 }
 
@@ -701,7 +765,7 @@ $('#gLeds').innerHTML = Array.from({ length: 15 }, (_, i) => `<i class="${i < 5 
    ========================================================= */
 class Game {
   constructor(T, opt, bank, carModel) {
-    this.T = T;
+    this.T = T; this.opt = opt;
     this.carModel = carModel;
     this.audio = bank ? new GameAudio(bank) : null;
     const tr0 = TRACKS[opt.track], C = window.PW_CIRCUITS && PW_CIRCUITS[tr0.id];
@@ -724,27 +788,36 @@ class Game {
     this.env = (window.PW_WORLD && PW_WORLD.env(this.track.id)) || {};
     this.keys = {};
     this.timers = [];
-    this.initRenderer();
-    this.initWorld();
-    this.initTrack();
-    this.initTrackMeshes();
-    this.initAids();
-    const trackObjs = new Set(this.scene.children);       // everything so far sits on the track itself
-    this.initScenery();
-    this.initCar();
-    this.initGhost();
-    this.targets = medalTargets(T, opt.track, opt.mode, this.weather);
-    if (window.PW_WORLD) { try { this.world = PW_WORLD.build(this); } catch (e) { console.warn('World build failed:', e); } }
-    if (this.hilly) { try { this.initTerrain(trackObjs); } catch (e) { console.warn('Terrain failed:', e); } }
-    this.initWeather();
-    this.initNightLights();
-    this.initReplayCams();
-    this.initMinimap();
+  }
+  /** Build the circuit in short steps so the loading screen stays alive. `alive()` turns false when the player cancels. */
+  async build(alive) {
+    const T = this.T;
+    let trackObjs;
+    const steps = [
+      () => this.initRenderer(),
+      () => this.initWorld(),
+      () => this.initTrack(),
+      () => this.initTrackMeshes(),
+      () => { this.initAids(); trackObjs = new Set(this.scene.children); },      // everything so far sits on the track itself
+      () => this.initScenery(),
+      () => { this.initCar(); this.initGhost(); },
+      () => { this.targets = medalTargets(T, this.opt.track, this.opt.mode, this.weather); },
+      () => { if (window.PW_WORLD) { try { this.world = PW_WORLD.build(this); } catch (e) { console.warn('World build failed:', e); } } },
+      () => { if (this.hilly) { try { this.initTerrain(trackObjs); } catch (e) { console.warn('Terrain failed:', e); } } },
+      () => { this.initWeather(); this.initNightLights(); this.initReplayCams(); this.initMinimap(); this.initContactShadow(); },
+      () => { if (LITE) { try { this.mergeStatic(); } catch (e) { console.warn('Scenery left unmerged:', e); } } },
+    ];
+    for (const step of steps) { step(); await breathe(); if (!alive()) return false; }
     this.bind();
     this.restart();
+    this.updateVisuals(0);
+    // prepare the graphics programs before the lights, not during them
+    if (this.renderer.compileAsync) { try { await Promise.race([this.renderer.compileAsync(this.scene, this.camera), new Promise(r => setTimeout(r, 8000))]); } catch (e) { /* compiled on first use instead */ } }
+    if (!alive()) return false;
     this.last = performance.now();
     this.loop = this.loop.bind(this);
     this.raf = requestAnimationFrame(this.loop);
+    return true;
   }
 
   /** setTimeout that is cleared when the game closes */
@@ -753,11 +826,13 @@ class Game {
   /* ---------------- renderer, sky, light ---------------- */
   initRenderer() {
     const T = this.T, host = $('#gCanvas');
-    const r = this.renderer = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', logarithmicDepthBuffer: true });   // big landscapes: no far-off flicker
-    r.setPixelRatio(Math.min(devicePixelRatio || 1, 1.75));
+    const r = this.renderer = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', logarithmicDepthBuffer: !LITE });   // big landscapes: no far-off flicker. Phones move the near plane instead (updateVisuals)
+    // sharpest picture allowed; phones start lower, at whatever this phone last ran smoothly
+    this.maxPR = Math.min(devicePixelRatio || 1, LITE ? 1.5 : 1.75);
+    r.setPixelRatio(LITE ? clamp(+localStorage.getItem('pw-res') || 1.25, .75, this.maxPR) : this.maxPR);
     r.setSize(host.clientWidth, host.clientHeight, false);
     r.shadowMap.enabled = true;
-    r.shadowMap.type = T.PCFSoftShadowMap;
+    r.shadowMap.type = LITE ? T.PCFShadowMap : T.PCFSoftShadowMap;
     r.toneMapping = T.ACESFilmicToneMapping;
     r.toneMappingExposure = this.night ? 1.15 : 1.0;
     r.outputColorSpace = T.SRGBColorSpace;
@@ -832,9 +907,8 @@ class Game {
     sc.add(hemi);
     const sun = this.sun = new T.DirectionalLight(P ? P.sun : this.night ? 0xe8efff : 0xfff0d8, P ? P.sunI : this.night ? 2.0 : 2.8);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
     // shadows reach well down the road; phones get a smaller, cheaper map
-    const big = matchMedia('(pointer: fine)').matches && this.renderer.capabilities.maxTextureSize >= 4096, half = this.shHalf = big && !this.night ? 125 : 85, res = big && !this.night ? 3072 : 2048;
+    const big = matchMedia('(pointer: fine)').matches && this.renderer.capabilities.maxTextureSize >= 4096, half = this.shHalf = big && !this.night ? 125 : 85, res = big && !this.night ? 3072 : big ? 2048 : 1024;
     this.shTexel = 2 * half / res;
     sun.shadow.mapSize.set(res, res);
     const sh = sun.shadow.camera; sh.left = sh.bottom = -half; sh.right = sh.top = half; sh.near = 1; sh.far = 620;
@@ -1087,16 +1161,16 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
   }
   initTrackMeshes() {
     const T = this.T, sc = this.scene, { halfW, kerbW, ds, N } = this;
-    const asphalt = this.tex(512, 512, (c, w, h) => {
-      this.noise(c, w, h, '#47494f', 30000, ['#3c3e44', '#55575d', '#404248', '#5e6066', '#35373c'], 2);
+    const asphalt = this.tex(1024, 1024, (c, w, h) => {   // fine grain: the camera sits close to the road
+      this.noise(c, w, h, '#47494f', 90000, ['#3c3e44', '#55575d', '#404248', '#5e6066', '#35373c'], 2);
       c.fillStyle = 'rgba(0,0,0,.16)'; c.fillRect(w * .3, 0, w * .12, h); c.fillRect(w * .58, 0, w * .12, h); // rubbered-in line
-      c.fillStyle = '#efefef'; c.fillRect(0, 0, 12, h); c.fillRect(w - 12, 0, 12, h);                       // white edge lines
+      c.fillStyle = '#efefef'; c.fillRect(0, 0, 24, h); c.fillRect(w - 24, 0, 24, h);                       // white edge lines
     });
     // night: brighter pools of light under each floodlight (they stand every 22 points)
     const pool = i => { const d = Math.min(i % 22, 22 - i % 22) * ds, b = .62 + .55 * Math.exp(-((d / 11) ** 2)); return new T.Color(b, b, b); };
     // wet: darker, shinier tarmac that picks up the sky
     this.roadMat = new T.MeshStandardMaterial({ map: asphalt, roughness: this.wet ? .3 : .88, metalness: this.wet ? .12 : 0, color: this.wet ? 0x8d939b : 0xffffff, vertexColors: this.night, side: T.DoubleSide });
-    const road = new T.Mesh(this.flatRibbon(-halfW, halfW, 0.02, null, this.night ? pool : null, 30), this.roadMat);
+    const road = new T.Mesh(this.flatRibbon(-halfW, halfW, 0.02, null, this.night ? pool : null, 15), this.roadMat);
     road.receiveShadow = true; sc.add(road);
 
     const red = new T.Color(0xd40d0d), white = new T.Color(0xf3f3f3);
@@ -1557,13 +1631,14 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
     this.rain.frustumCulled = false; this.rainB = B; this.rainT = 0;
     this.scene.add(this.rain);
     // spray thrown up by the tyres
-    const sn = 260, sp = new Float32Array(sn * 3).fill(-1000);
+    const sn = 160, sp = new Float32Array(sn * 3).fill(-1000);
     const sg = new T.BufferGeometry(); sg.setAttribute('position', new T.BufferAttribute(sp, 3));
+    sg.setAttribute('color', new T.BufferAttribute(new Float32Array(sn * 4).fill(1), 4));   // the fourth value is how solid each puff is
     const dot = this.tex(64, 64, (c, w, h) => { const gr = c.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); gr.addColorStop(0, 'rgba(255,255,255,.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = gr; c.fillRect(0, 0, w, h); });
-    this.spray = new T.Points(sg, new T.PointsMaterial({ map: dot, size: 2.2, color: 0xdde3ea, transparent: true, opacity: .32, depthWrite: false }));
+    this.spray = new T.Points(sg, new T.PointsMaterial({ map: dot, size: 1.5, color: this.night ? 0x8e97a6 : 0xc3cad3, vertexColors: true, transparent: true, opacity: .2, depthWrite: false }));
     this.spray.frustumCulled = false;
     this.sprayP = Array.from({ length: sn }, () => ({ life: 0, x: 0, y: -1000, z: 0, vx: 0, vy: 0, vz: 0 }));
-    this.sprayK = 0;
+    this.sprayK = this.sprayN = 0;
     this.scene.add(this.spray);
   }
   tickWeather(dt) {
@@ -1573,19 +1648,23 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
     this.rain.position.set(cam.position.x, cam.position.y - this.rainB * 1.25 - this.rainT + this.rainB, cam.position.z);
     // emit spray behind the rear wheels
     const P = this.sprayP, mh = c.h - (c.beta || 0), sx = Math.sin(mh), sz = Math.cos(mh), y0 = (this.carY || 0) + .3;
-    const emit = !this.paused && this.state !== 'grid' && c.v > 10 ? Math.min(6, Math.round(c.v / 14)) : 0;
+    // the same amount at any frame rate, more with speed
+    this.sprayN += !this.paused && this.state !== 'grid' && c.v > 10 ? Math.min(140, c.v * 2.2) * dt : 0;
+    const emit = Math.floor(this.sprayN); this.sprayN -= emit;
     for (let e = 0; e < emit; e++) {
-      const p = P[this.sprayK = (this.sprayK + 1) % P.length], side = e % 2 ? 1 : -1;
+      const p = P[this.sprayK = (this.sprayK + 1) % P.length], side = this.sprayK % 2 ? 1 : -1;
       p.life = .7 + Math.random() * .4;
       p.x = c.x - sx * 2.2 + sz * side * .75; p.z = c.z - sz * 2.2 - sx * side * .75; p.y = y0;
-      p.vx = sx * c.v * .55 + (Math.random() - .5) * 3; p.vz = sz * c.v * .55 + (Math.random() - .5) * 3; p.vy = 1 + Math.random() * 2.4;
+      p.vx = sx * c.v * .2 + (Math.random() - .5) * 3; p.vz = sz * c.v * .2 + (Math.random() - .5) * 3; p.vy = 1 + Math.random() * 2.4;
     }
-    const arr = this.spray.geometry.attributes.position.array;
+    const arr = this.spray.geometry.attributes.position.array, tint = this.spray.geometry.attributes.color.array, eye = cam.position;
     P.forEach((p, k) => {
       if (p.life > 0) { p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vx *= .96; p.vz *= .96; p.vy -= 3 * dt; }
       arr[k * 3] = p.x; arr[k * 3 + 1] = p.life > 0 ? p.y : -1000; arr[k * 3 + 2] = p.z;
+      // thin out with age, and vanish before reaching the camera so the road stays visible
+      tint[k * 4 + 3] = clamp(p.life / .7, 0, 1) * clamp((Math.hypot(p.x - eye.x, p.y - eye.y, p.z - eye.z) - 2.5) / 4, 0, 1);
     });
-    this.spray.geometry.attributes.position.needsUpdate = true;
+    this.spray.geometry.attributes.position.needsUpdate = this.spray.geometry.attributes.color.needsUpdate = true;
   }
 
   /* ---------------- night: the nearest floodlights really light the road ---------------- */
@@ -1595,7 +1674,7 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
       this.floods = [];
       for (let i = 0; i < this.N; i += 22) { const s = (i / 22) % 2 ? 1 : -1, o = s * (this.halfW + 4); this.floods.push([this.px[i] + this.nx[i] * o, this.pz[i] + this.nz[i] * o, i]); }
     }
-    this.nightLights = [0, 1, 2, 3].map(() => { const l = new this.T.PointLight(0xfff1dc, 480, 95, 1.5); this.scene.add(l); return l; });
+    this.nightLights = (LITE ? [0, 1] : [0, 1, 2, 3]).map(() => { const l = new this.T.PointLight(0xfff1dc, 480, 95, 1.5); this.scene.add(l); return l; });
   }
   tickNightLights() {
     if (!this.nightLights) return;
@@ -1694,8 +1773,10 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
   /** the realistic Sketchfab model, painted in the selected team's colours */
   initModelCar() {
     const T = this.T, team = this.team, { parts } = this.carModel;
-    const paint = new T.MeshPhysicalMaterial({ color: new T.Color(team.color), metalness: .35, roughness: .32, clearcoat: .8, clearcoatRoughness: .15 });
-    const paint2 = new T.MeshPhysicalMaterial({ color: new T.Color(team.color2), metalness: .3, roughness: .35, clearcoat: .6, clearcoatRoughness: .2 });
+    // phones: plain paint without the second clear-coat layer
+    const Paint = LITE ? T.MeshStandardMaterial : T.MeshPhysicalMaterial, coat = (a, b) => LITE ? {} : { clearcoat: a, clearcoatRoughness: b };
+    const paint = new Paint({ color: new T.Color(team.color), metalness: .35, roughness: .32, ...coat(.8, .15) });
+    const paint2 = new Paint({ color: new T.Color(team.color2), metalness: .32, roughness: .35, ...coat(.6, .2) });
     const carbon = new T.MeshStandardMaterial({ color: 0x17171c, metalness: .45, roughness: .42 });
     this.rearLight = new T.MeshStandardMaterial({ color: 0x330000, emissive: 0xff1a1a, emissiveIntensity: 0 });
     const isBlack = m => m.color && m.color.r + m.color.g + m.color.b < .1;
@@ -1780,6 +1861,88 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
     this.ghostCar = g;
     this.scene.add(g);
   }
+  /** soft dark patch under the car, so it sits on the road. On phones it is the car's only shadow:
+   *  the scenery's shadows are then redrawn only now and then instead of every frame. */
+  initContactShadow() {
+    const T = this.T;
+    const map = this.tex(128, 256, (c, w, h) => {
+      c.clearRect(0, 0, w, h); c.filter = 'none';
+      const blob = (x, y, rx, ry, a) => { c.save(); c.translate(x, y); c.scale(rx, ry); const gr = c.createRadialGradient(0, 0, 0, 0, 0, 1); gr.addColorStop(0, `rgba(0,0,0,${a})`); gr.addColorStop(.55, `rgba(0,0,0,${a * .8})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = gr; c.fillRect(-1, -1, 2, 2); c.restore(); };
+      blob(w / 2, h / 2, w * .4, h * .47, .75);                                           // floor
+      [.2, .8].forEach(x => [.2, .78].forEach(y => blob(w * x, h * y, w * .19, h * .1, .9)));   // tyres
+    });
+    map.anisotropy = 1;
+    const geo = new T.PlaneGeometry(2.7, 6.1); geo.rotateX(-Math.PI / 2);
+    const m = this.contact = new T.Mesh(geo, new T.MeshBasicMaterial({ map, transparent: true, opacity: LITE ? .85 : .6, depthWrite: false }));
+    m.rotation.order = 'YXZ'; m.renderOrder = 1;
+    this.scene.add(m);
+    if (LITE) { this.carGroup.traverse(o => { o.castShadow = false; }); this.renderer.shadowMap.autoUpdate = false; }
+  }
+  /** Phones: every separate mesh costs time to draw, so join the still scenery into a few big ones.
+   *  Pieces with the same finish are joined; plain colours are stored per corner, so they can differ. */
+  mergeStatic() {
+    const T = this.T, sc = this.scene;
+    sc.updateMatrixWorld(true);
+    // find what moves, blinks or hides by letting the world run for a moment
+    const look = m => m.color ? [m.color.getHex(), m.emissive ? m.emissive.getHex() : 0, m.emissiveIntensity, m.opacity, m.map && m.map.offset.x + m.map.offset.y].join() : '';
+    const list = [], skipObj = new Set([this.carGroup, this.ghostCar, this.contact, this.sky, this.groundMesh]);
+    const walk = o => { if (skipObj.has(o)) return; if (o.isMesh) list.push(o); o.children.forEach(walk); };
+    sc.children.forEach(walk);
+    const shown = o => { for (let q = o; q; q = q.parent) if (!q.visible) return false; return true; };
+    const state = o => [...o.matrixWorld.elements].join() + shown(o) + [].concat(o.material).map(look).join('|');
+    const before = list.map(state);
+    if (this.world) for (let k = 0; k < 4; k++) this.world.tick(.4);
+    sc.updateMatrixWorld(true);
+    const keepMat = new Set([...this.lightMats, this.rearLight, this.roadMat]), id = t => t ? t.uuid : '';
+    const plainHook = T.Material.prototype.onBeforeCompile;
+    const groups = new Map(), used = new Set();
+    list.forEach((o, n) => {
+      const g = o.geometry, mats = [].concat(o.material), idx = g.index, total = idx ? idx.count : g.attributes.position.count;
+      if (o.isInstancedMesh || o.isSkinnedMesh || state(o) !== before[n] || !shown(o) || total > 9000 || !total || o.matrixWorld.determinant() <= 0 || g.drawRange.count !== Infinity) return;
+      if (Object.values(g.attributes).some(a => a.isInterleavedBufferAttribute) || !g.attributes.normal || o.renderOrder) return;
+      if (mats.some(m => m.transparent || keepMat.has(m) || m.onBeforeCompile !== plainHook || m.isMeshPhysicalMaterial || !(m.isMeshStandardMaterial || m.isMeshBasicMaterial || m.isMeshLambertMaterial) || m.normalMap || m.bumpMap || m.alphaMap || m.lightMap)) return;
+      const ranges = Array.isArray(o.material) ? g.groups.map(q => [q.start, Math.min(q.count, total - q.start), o.material[q.materialIndex]]) : [[0, total, o.material]];
+      if (ranges.some(q => !q[2] || ((q[2].map || q[2].emissiveMap) && !g.attributes.uv))) return;
+      used.add(o);
+      ranges.forEach(([start, count, m]) => {
+        const textured = !!(m.map || m.emissiveMap);
+        const key = [m.type, id(m.map), id(m.emissiveMap), id(m.envMap), m.envMapIntensity, m.emissive ? m.emissive.getHex() : '', m.emissiveIntensity, (m.roughness || 0).toFixed(1), (m.metalness || 0).toFixed(1), m.side, m.flatShading, m.fog, m.toneMapped, m.alphaTest, m.depthWrite, m.polygonOffset, m.wireframe, o.castShadow, o.receiveShadow].join();
+        if (!groups.has(key)) groups.set(key, { m, textured, cast: o.castShadow, recv: o.receiveShadow, parts: [] });
+        groups.get(key).parts.push({ o, g, start, count, m });
+      });
+    });
+    const v = new T.Vector3(), nm = new T.Matrix3();
+    groups.forEach(G => {
+      const n = G.parts.reduce((a, q) => a + q.count, 0);
+      const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3), uv = G.textured ? new Float32Array(n * 2) : null;
+      let k = 0;
+      G.parts.forEach(({ o, g, start, count, m }) => {
+        const P = g.attributes.position, N = g.attributes.normal, C = m.vertexColors && g.attributes.color, U = g.attributes.uv, I = g.index, c = m.color;
+        nm.getNormalMatrix(o.matrixWorld);
+        for (let q = start; q < start + count; q++, k++) {
+          const i = I ? I.getX(q) : q;
+          v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld).toArray(pos, k * 3);
+          v.fromBufferAttribute(N, i).applyMatrix3(nm).normalize().toArray(nor, k * 3);
+          col[k * 3] = c.r * (C ? C.getX(i) : 1); col[k * 3 + 1] = c.g * (C ? C.getY(i) : 1); col[k * 3 + 2] = c.b * (C ? C.getZ(i) : 1);
+          if (uv) { uv[k * 2] = U.getX(i); uv[k * 2 + 1] = U.getY(i); }
+        }
+      });
+      const geo = new T.BufferGeometry();
+      geo.setAttribute('position', new T.BufferAttribute(pos, 3));
+      geo.setAttribute('normal', new T.BufferAttribute(nor, 3));
+      geo.setAttribute('color', new T.BufferAttribute(col, 3));
+      if (uv) geo.setAttribute('uv', new T.BufferAttribute(uv, 2));
+      const mat = G.m.clone(); mat.color.set(0xffffff); mat.vertexColors = true;
+      const mesh = new T.Mesh(geo, mat); mesh.castShadow = G.cast; mesh.receiveShadow = G.recv; mesh.matrixAutoUpdate = false;
+      sc.add(mesh);
+    });
+    // the joined pieces go; anything hanging from them stays where it was
+    used.forEach(o => {
+      if (o.children.length) { const e = new T.Group(); e.position.copy(o.position); e.quaternion.copy(o.quaternion); e.scale.copy(o.scale); [...o.children].forEach(c => e.add(c)); o.parent.add(e); }
+      o.parent.remove(o);
+    });
+    this.merged = [used.size, groups.size];
+  }
   /** the ghost for the current lap: lap 1 starts from the grid */
   get ghostKind() { return (this.lap === 1 ? 'stand' : 'fly') + (this.wet ? '-wet' : ''); }
   get ghost() { return this.ghosts[this.ghostKind]; }
@@ -1862,7 +2025,7 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
     c.clearRect(0, 0, s, s);
     c.drawImage(this.mapImg, 0, 0);
     const [x, y] = this.mapXY(this.car.x, this.car.z);
-    c.fillStyle = this.team.color; c.shadowColor = this.team.color; c.shadowBlur = 12;
+    c.fillStyle = this.team.color; c.shadowColor = this.team.color; c.shadowBlur = LITE ? 0 : 12;
     c.beginPath(); c.arc(x, y, 6, 0, 7); c.fill();
     c.shadowBlur = 0; c.strokeStyle = '#fff'; c.lineWidth = 2; c.stroke();
   }
@@ -1884,20 +2047,28 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
       if (e.code === 'KeyQ') this.cycleErs();
       if (e.code === 'KeyB') this.callBox();
       if (e.code === 'KeyV') this.toggleMirror();
-      if (e.code === 'KeyR' && this.state === 'race') this.respawn();
+      if (e.code === 'KeyR') this.tryReset();
       if (e.code === 'Escape' || e.code === 'KeyP') this.togglePause();
     };
     on(window, 'keydown', onKey); on(window, 'keyup', onKey);
     on(window, 'resize', this.onResize);
     // phones report the old size while they rotate: follow the real size of the view instead
     if (window.ResizeObserver) { this.ro = new ResizeObserver(() => this.onResize()); this.ro.observe($('#gCanvas')); }
-    on(window, 'blur', () => { this.keys = {}; if (this.state === 'race' && !this.paused && !this.replayMode) this.togglePause(); });
+    // leaving the page pauses the game, during the start lights too
+    const away = () => { this.keys = {}; if (this.ready && !this.paused) this.togglePause(); };
+    on(window, 'blur', away);
+    on(document, 'visibilitychange', () => { if (document.hidden) away(); });
     // touch pedals and steering: each finger drives the button it is on, and can slide to the next one
     const pad = $('#gTouch'), fingers = new Map();
-    const sync = () => $$('[data-k]', pad).forEach(b => {
-      const held = [...fingers.values()].includes(b);
-      if (held !== b.classList.contains('on')) { b.classList.toggle('on', held); this.keys[b.dataset.k] = held; }
-    });
+    // BOOST also presses GAS, so one thumb can do both: hold it, or slide up from GAS
+    const sync = () => {
+      const held = new Set([...fingers.values()].map(b => b.dataset.k));
+      if (held.has('boost')) held.add('up');
+      $$('[data-k]', pad).forEach(b => {
+        const on = held.has(b.dataset.k);
+        if (on !== b.classList.contains('on')) { b.classList.toggle('on', on); this.keys[b.dataset.k] = on; }
+      });
+    };
     on(pad, 'pointerdown', e => {
       const b = e.target.closest('[data-k]'); if (!b) return;
       e.preventDefault();
@@ -1907,29 +2078,39 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
     on(window, 'pointermove', e => {
       const cur = fingers.get(e.pointerId); if (!cur) return;
       const hit = document.elementFromPoint(e.clientX, e.clientY), b = hit && hit.closest('#gTouch [data-k]');
-      if (b && b !== cur && b.parentElement === cur.parentElement) { fingers.set(e.pointerId, b); sync(); }
+      if (b && b !== cur && b.parentElement === cur.parentElement && !(cur.dataset.k === 'down' && b.dataset.k === 'boost')) { fingers.set(e.pointerId, b); sync(); }
     });
     ['pointerup', 'pointercancel'].forEach(ev => on(window, ev, e => { if (fingers.delete(e.pointerId)) sync(); }));
     on(window, 'blur', () => { fingers.clear(); sync(); });
-    on($('#gReset'), 'click', () => { if (this.state === 'race' && !this.paused && !this.pitStop) this.respawn(); });
-    on($('#gBox'), 'click', () => { if (!this.paused) this.callBox(); });
-    on($('#gCam'), 'click', () => this.cycleCam());
-    on($('#gPauseBtn'), 'click', () => this.togglePause());
-    on($('#gSound'), 'click', () => this.toggleSound());
-    on($('#gErsBtn'), 'click', () => this.cycleErs());
+    const tap = (el, fn) => onTap(el, fn, { signal: this.ac.signal });
+    tap($('#gReset'), () => this.tryReset());
+    tap($('#gBox'), () => this.callBox());
+    tap($('#gCam'), () => this.cycleCam());
+    tap($('#gPauseBtn'), () => this.togglePause());
+    tap($('#gSound'), () => this.toggleSound());
+    tap($('#gErsBtn'), () => this.cycleErs());
     // replay bar
-    $$('#gReplay [data-r]').forEach(b => on(b, b.dataset.r === 'seek' ? 'input' : 'click', () => this.replayCtl(b.dataset.r, b)));
+    $$('#gReplay [data-r]').forEach(b => { const f = () => this.replayCtl(b.dataset.r, b); b.dataset.r === 'seek' ? on(b, 'input', f) : tap(b, f); });
     // photo mode: drag to orbit, wheel to zoom
-    $$('#gPhoto [data-p]').forEach(b => on(b, b.dataset.p === 'fov' ? 'input' : 'click', () => this.photoCtl(b.dataset.p, b)));
+    $$('#gPhoto [data-p]').forEach(b => { const f = () => this.photoCtl(b.dataset.p, b); b.dataset.p === 'fov' ? on(b, 'input', f) : tap(b, f); });
     const cv = this.renderer.domElement;
-    let drag = null;
-    on(cv, 'pointerdown', e => { if (this.photo) { drag = [e.clientX, e.clientY]; cv.setPointerCapture(e.pointerId); } });
-    on(cv, 'pointermove', e => {
-      if (!this.photo || !drag) return;
-      this.photo.yaw -= (e.clientX - drag[0]) * .008; this.photo.pitch = clamp(this.photo.pitch + (e.clientY - drag[1]) * .006, -.05, 1.45);
-      drag = [e.clientX, e.clientY];
+    on(cv, 'webglcontextlost', e => {
+      e.preventDefault(); this.ctxLost = true;
+      this.exitReplay(true); this.exitPhoto(true);
+      if (!this.paused) { this.paused = true; if (this.audio) this.audio.pause(true); keepAwake(false); }
+      this.lostPanel();
     });
-    on(cv, 'pointerup', () => drag = null);
+    const pts = new Map();             // one finger orbits, two pinch
+    const gap = () => { const [a, b] = [...pts.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); };
+    on(cv, 'pointerdown', e => { if (this.photo) { pts.set(e.pointerId, [e.clientX, e.clientY]); cv.setPointerCapture(e.pointerId); } });
+    on(cv, 'pointermove', e => {
+      const p = pts.get(e.pointerId); if (!this.photo || !p) return;
+      const was = pts.size === 2 ? gap() : 0;
+      pts.set(e.pointerId, [e.clientX, e.clientY]);
+      if (pts.size === 2) { this.photo.dist = clamp(this.photo.dist * was / Math.max(10, gap()), 3, 60); return; }
+      this.photo.yaw -= (e.clientX - p[0]) * .008; this.photo.pitch = clamp(this.photo.pitch + (e.clientY - p[1]) * .006, -.05, 1.45);
+    });
+    ['pointerup', 'pointercancel'].forEach(ev => on(cv, ev, e => pts.delete(e.pointerId)));
     on(cv, 'wheel', e => { if (this.photo) { e.preventDefault(); this.photo.dist = clamp(this.photo.dist * (1 + Math.sign(e.deltaY) * .1), 3, 60); } }, { passive: false });
     this.syncSoundBtn();
   }
@@ -1959,9 +2140,17 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
     localStorage.setItem('pw-mirror', this.mirrorOn ? 'on' : 'off');
     this.msg(this.mirrorOn ? 'MIRROR ON' : 'MIRROR OFF', '#fff', 700);
   }
+  /** BOX and RESET need the car to be racing under your control; say so when it isn't */
+  canAct() {
+    if (this.state === 'grid') this.msg('WAIT FOR LIGHTS OUT', '#ffd400', 1000);
+    else if (this.state === 'race' && this.ai) this.msg('THE AI IS DRIVING · TAKE OVER FIRST', '#ffd400', 1300);
+    return this.state === 'race' && !this.ai;
+  }
+  tryReset() { if (!this.paused && !this.pitStop && this.canAct()) this.respawn(); }
   /** B: box at the end of this lap. Each press picks the next tyre; a last press cancels. */
   callBox() {
-    if (this.state !== 'race' || this.ai) return;
+    if (this.paused || this.pitStop || !this.canAct()) return;
+    if (this.lap >= this.totalLaps) return this.msg('LAST LAP · NO PIT STOP', '#ffd400', 1300);
     const order = this.wet ? ['I', 'W', 'M', 'S', 'H'] : ['M', 'H', 'S', 'I', 'W'];
     const opts = order.filter(c => c !== this.tyre.c || this.tyre.wear > .15);
     const k = this.boxReq ? opts.indexOf(this.boxReq) + 1 : 0;
@@ -1999,6 +2188,7 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
     this.ui.delta.classList.remove('show');
     this.syncTarget();
     this.paused = false;
+    if (this.audio) this.audio.pause(false);              // restarting from the pause menu
     this.ai = this.aiLap = this.aiStart;
     $('#gPanel').classList.remove('show');
     $('#gLights').classList.add('show');
@@ -2008,7 +2198,7 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
     $('#gLast').textContent = '—';
     const ch = this.challenge;
     $('#gChal').classList.toggle('show', !!ch);
-    this.msg(this.ai ? 'AI DEMO LAP · PRESS ANY ARROW TO TAKE OVER' : ch ? `CHALLENGE · ${ch.title.toUpperCase()}` : 'GET READY', '#fff', this.ai ? 2600 : 1800);
+    this.msg(this.ai ? `AI DEMO LAP · ${overlay.classList.contains('touch') ? 'TOUCH A PEDAL' : 'PRESS ANY ARROW'} TO TAKE OVER` : ch ? `CHALLENGE · ${ch.title.toUpperCase()}` : 'GET READY', '#fff', this.ai ? 2600 : 1800);
     if (ch && !this.ai) this.coach(ch.desc, 5000);
   }
   respawn() {
@@ -2019,29 +2209,37 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
     this.msg('CAR RESET · LAP INVALID', '#ffd400', 1500);
   }
   togglePause() {
-    if (this.state === 'done' || this.replayMode || this.photo) return;
+    if (this.state === 'done' || this.replayMode || this.photo || (this.ctxLost && this.paused)) return;
     this.paused = !this.paused;
     if (window.PW_Engine && PW_Engine.on && PW_Engine.nodes) PW_Engine.vol(0, .1);
     if (this.audio) this.audio.pause(this.paused);
+    keepAwake(!this.paused);
     if (this.paused) this.pausePanel();
     else $('#gPanel').classList.remove('show');
   }
   pausePanel() {
+    if (this.ctxLost) return this.lostPanel();
     this.panel(`<h3>PAUSED</h3><p>${this.track.gp} · ${this.team.name}</p>
       <div class="gp-btns"><button class="btn btn-red" data-a="resume">Resume</button><button class="btn btn-ghost" data-a="restart">Restart</button>
       ${this.replayBuf.length > 30 ? '<button class="btn btn-ghost" data-a="replay15">⏪ Instant replay</button>' : ''}
       <button class="btn btn-ghost" data-a="photo">📷 Photo mode</button><button class="btn btn-ghost" data-a="exit">Exit to setup</button></div>`);
+  }
+  /** the phone took the graphics memory back: stop the clock and offer a fresh start */
+  lostPanel() {
+    this.panel(`<h3>PICTURE LOST</h3><p>Your phone or browser reset the graphics. The race is stopped.</p>
+      <div class="gp-btns"><button class="btn btn-red" data-a="reload">Restart race</button><button class="btn btn-ghost" data-a="exit">Exit to setup</button></div>`);
   }
   panel(html) {
     const p = $('#gPanel');
     this.panelHtml = html;
     p.innerHTML = `<div class="gp-card">${html}</div>`;
     p.classList.add('show');
-    $$('[data-a]', p).forEach(b => b.addEventListener('click', () => {
+    $$('[data-a]', p).forEach(b => onTap(b, () => {
       const a = b.dataset.a;
       if (a === 'resume') this.togglePause();
       if (a === 'restart') this.restart();
       if (a === 'exit') closeGame();
+      if (a === 'reload') this.reload();
       if (a === 'replay') this.startReplay(this.replayBuf[0] ? this.replayBuf[0].t : 0);
       if (a === 'replay15') this.startReplay(Math.max(0, this.raceT - 15));
       if (a === 'photo') this.startPhoto();
@@ -2302,6 +2500,7 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
     $('#gPanel').classList.remove('show');
     overlay.classList.add('photo');
     $('#gPhoto [data-p=fov]').value = 45;
+    $('#gPhoto [data-p=hud]').textContent = 'Show HUD';
   }
   exitPhoto(silent = false) {
     if (!this.photo) return;
@@ -2328,8 +2527,15 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
   /* ---------------- main loop ---------------- */
   loop(now) {
     this.raf = requestAnimationFrame(this.loop);
-    const dt = Math.min(.05, (now - this.last) / 1000);
+    if (this.ctxLost) { this.last = now; return; }
+    const real = Math.max(0, now - this.last) / 1000;
+    const dt = Math.min(.05, real);   // the first frame can be stamped before the game was ready
     this.last = now;
+    // paused behind the menu: nothing moves, so stop drawing and let the phone rest
+    const still = this.paused && !this.replayMode && !this.photo;
+    const view = still ? `${this.host.clientWidth}x${this.host.clientHeight}` : '';
+    if (view !== this.stillView) { this.stillView = view; this.stillN = 0; }
+    if (still && ++this.stillN > 3) { this.perfT = this.perfF = 0; return; }
     if (this.replayMode) this.tickReplay(dt);
     else if (!this.paused) {
       const steps = 2;
@@ -2338,14 +2544,26 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
     this.updateVisuals(dt);
     this.renderer.render(this.scene, this.camera);
     this.renderMirror();
-    // adaptive resolution: drop the pixel ratio if the frame rate sags for a couple of seconds
-    this.perfT = (this.perfT || 0) + dt; this.perfF = (this.perfF || 0) + 1;
-    if (this.perfT > 2) {
-      const fps = this.perfF / this.perfT, r = this.renderer, pr = r.getPixelRatio();
-      if (fps < 42 && pr > .75) { r.setPixelRatio(Math.max(.75, pr - .25)); this.onResize(); }
-      else if (fps > 58 && pr < Math.min(devicePixelRatio || 1, 1.75) - .01) { r.setPixelRatio(Math.min(pr + .25, Math.min(devicePixelRatio || 1, 1.75))); this.onResize(); }
-      this.perfT = this.perfF = 0;
-    }
+    if (real < .5) this.tuneResolution(real);
+  }
+  /** keep the game smooth: less sharp when the frame rate sags, sharper again when there is room */
+  tuneResolution(real) {
+    this.perfT = (this.perfT || 0) + real; this.perfF = (this.perfF || 0) + 1;
+    if (this.perfT < 1) return;
+    const fps = this.perfF / this.perfT, r = this.renderer, pr = r.getPixelRatio();
+    this.perfT = this.perfF = 0;
+    let to = pr;
+    const was = this.dropped; this.dropped = null;
+    if (this.holdRes > 0) this.holdRes--;
+    if (was && fps < was.fps * 1.06) { to = was.pr; this.prCap = 0; this.holdRes = 20; }   // less sharp did not make it smoother: put it back for a while
+    else if (fps < 52 && pr > .75 && !this.holdRes) { to = Math.max(.75, pr - .25); this.prCap = pr; this.perfOk = 0; this.dropped = { fps, pr }; }
+    else if (fps > 57) {   // go up only after ten smooth seconds, and never back to a sharpness that was too slow
+      this.perfOk = (this.perfOk || 0) + 1;
+      if (this.perfOk >= 10) { this.perfOk = 0; to = Math.min(pr + .125, this.maxPR, (this.prCap || 9) - .125); if (to < pr) to = pr; }
+    } else this.perfOk = 0;
+    if (Math.abs(to - pr) < .01) return;
+    r.setPixelRatio(to); this.onResize();
+    if (LITE) localStorage.setItem('pw-res', to);
   }
   /** rear-view mirror: a second, small render looking backwards */
   renderMirror() {
@@ -2365,10 +2583,12 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
     r.shadowMap.autoUpdate = false;
     r.setScissorTest(true);
     r.setScissor(x, host.height - top - h, w, h); r.setViewport(x, host.height - top - h, w, h);
+    if (this.spray) this.spray.visible = false;                // it starts right in front of this camera and would hide everything
     r.render(this.scene, m);
+    if (this.spray) this.spray.visible = true;
     r.setScissorTest(false);
     r.setViewport(0, 0, host.width, host.height);
-    r.shadowMap.autoUpdate = true;
+    r.shadowMap.autoUpdate = !LITE;
   }
   locate() {
     const c = this.car, N = this.N;
@@ -2608,8 +2828,9 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
     if (tot > .9 && !this.wingGone) {
       this.wingGone = true;
       if (this.fWing) this.fWing.visible = false;
-      this.msg('FRONT WING GONE · BOX FOR A NEW NOSE', '#ff5a50', 2200);
-      this.coach(`No front wing: much less grip at the front. ${overlay.classList.contains('touch') ? 'Tap <b>BOX</b>' : 'Press <b>B</b>'} to box at the end of the lap for a new nose.`, 6000);
+      const last = this.lap >= this.totalLaps;             // no pit stop left to fix it
+      this.msg(last ? 'FRONT WING GONE' : 'FRONT WING GONE · BOX FOR A NEW NOSE', '#ff5a50', 2200);
+      if (!last) this.coach(`No front wing: much less grip at the front. ${overlay.classList.contains('touch') ? 'Tap <b>BOX</b>' : 'Press <b>B</b>'} to box at the end of the lap for a new nose.`, 6000);
     } else this.msg(`FRONT WING DAMAGE · ${Math.round(tot * 100)}%`, '#ff8a3d', 1500);
     this.spawnDebris(side, Math.min(5, 1 + Math.round((tot - was) * 8)));
   }
@@ -2677,17 +2898,22 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
     if (this.world) this.world.tick(dt);
     if (this.steerWheel) this.steerWheel.rotation.z = lerp(this.steerWheel.rotation.z, -c.steer * 1.6, .3);
     // brake lights; in the rain the rear light stays flashing, as the rules require
+    this.contact.position.set(c.x, cy + .065, c.z); this.contact.rotation.set(g.rotation.x, g.rotation.y, 0);
     this.rearLight.emissiveIntensity = (c.brk > .1 || this.state === 'grid' || this.wet) ? (Math.floor(performance.now() / 120) % 2 ? 4 : 0) : 0;
     // sun follows car so shadows stay crisp
     // (centred ahead of the car, and moved in whole shadow pixels so edges don't shimmer)
-    const st = this.sun.target.position.set(c.x + Math.sin(c.h) * this.shHalf * .5, cy, c.z + Math.cos(c.h) * this.shHalf * .5);
-    for (const ax of [this.sunR, this.sunU]) { const a = st.dot(ax); st.addScaledVector(ax, Math.round(a / this.shTexel) * this.shTexel - a); }
-    this.sun.position.copy(st).addScaledVector(this.sunDir, 300);
+    const ahead = this.shHalf * .5, sx = c.x + Math.sin(c.h) * ahead, sz = c.z + Math.cos(c.h) * ahead, st = this.sun.target.position;
+    if (!LITE || !this.shDrawn || Math.hypot(sx - st.x, sz - st.z) > 14) {
+      st.set(sx, cy, sz);
+      for (const ax of [this.sunR, this.sunU]) { const a = st.dot(ax); st.addScaledVector(ax, Math.round(a / this.shTexel) * this.shTexel - a); }
+      this.sun.position.copy(st).addScaledVector(this.sunDir, 300);
+      if (LITE) this.renderer.shadowMap.needsUpdate = this.shDrawn = true;
+    }
     // camera
     const cam = this.camera, f = 1 - Math.exp(-dt * 5);
     this.camH += wrapAng(c.h - this.camH) * (this.camSnap ? 1 : f);
     const fx = Math.sin(this.camH), fz = Math.cos(this.camH);
-    this.shake *= .9;
+    this.shake *= Math.pow(.9, dt * 60);
     const sh = this.shake * .12, jx = (Math.random() - .5) * sh, jy = (Math.random() - .5) * sh;
     const hx = Math.sin(c.h), hz = Math.cos(c.h);
     let fov = 62, mode = this.camMode;
@@ -2716,7 +2942,7 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
       cam.fov = fov; cam.updateProjectionMatrix();
     } else if (mode === 0) {
       const back = 7.2 + c.v * .012; // pull back slightly with speed
-      this.camY = this.camY == null || this.camSnap ? cy : lerp(this.camY, cy, .12);
+      this.camY = this.camY == null || this.camSnap ? cy : lerp(this.camY, cy, 1 - Math.exp(-dt * 7.7));
       cam.position.set(c.x - fx * back + jx, 2.5 + this.camY + jy, c.z - fz * back);
       cam.lookAt(c.x + fx * 5, 1.0 + cy, c.z + fz * 5);
       fov = 60 + c.v * .16;
@@ -2733,12 +2959,41 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
       fov = 55;
     }
     this.camSnap = false;
+    if (LITE) { const near = mode === 1 || mode === 3 ? .2 : 1; if (cam.near !== near) { cam.near = near; cam.updateProjectionMatrix(); } }
     // upright phone: widen the view so the road ahead still fits across the narrow screen
     if (cam.aspect < 1 && typeof mode === 'number' && !this.camOverride) fov = Math.max(fov, 2 * Math.atan(.5 / cam.aspect) * 180 / Math.PI);
-    if (Math.abs(cam.fov - fov) > .05) { cam.fov = lerp(cam.fov, fov, .1); cam.updateProjectionMatrix(); }
+    if (Math.abs(cam.fov - fov) > .05) { cam.fov = lerp(cam.fov, fov, 1 - Math.exp(-dt * 6.3)); cam.updateProjectionMatrix(); }
     this.tickWeather(dt);
     this.tickNightLights();
-    // HUD (written only when a value changes)
+    // HUD (written only when a value changes; phones refresh it 15 times a second)
+    this.hudT = (this.hudT || 0) + dt;
+    if (!LITE || this.hudT >= .066 || !dt) { this.hudT = 0; this.updateHud(); }
+    this.updateGhost();
+    // live delta to the reference lap, ten times a second so it can be read
+    this.deltaT += dt;
+    if (this.deltaT >= .1) {
+      this.deltaT = 0;
+      const el = u.delta, ref = this.state === 'race' && !this.pitStop && !this.lapPit ? this.refTimeAt(this.progress()) : null;
+      if (ref == null) el.classList.remove('show');
+      else {
+        const d = this.raceT - this.lapStart - ref;
+        el.textContent = `${d < 0 ? '−' : '+'}${Math.abs(d).toFixed(2)}`;
+        el.classList.toggle('ahead', d < 0);
+        el.classList.add('show');
+      }
+    }
+    // engine sound
+    const quiet = this.paused && !this.replayMode;
+    if (this.audio) {
+      if (!quiet) this.audio.update({ rpm: this.rpm || 4000, thr: c.thr, v: c.v, slip: c.slip, lock: this.lock || 0, surface: this.surface || 'road', state: this.state, deploy: this.replayMode ? 0 : this.deploy, harvest: !this.replayMode && this.harvesting, wet: this.wet });
+    } else {
+      const E = window.PW_Engine; // synth fallback if the recordings couldn't load
+      if (E && E.on && !quiet) E.drive(this.rpm || 4000, .05 + c.thr * .09);
+    }
+  }
+
+  updateHud() {
+    const c = this.car, u = this.ui;
     const txt = (el, v) => { el.textContent = v; };
     this.set('speed', u.speed, Math.round(c.v * 3.6), txt);
     this.set('gear', u.gear, this.gear || 'N', txt);
@@ -2767,28 +3022,6 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
     this.set('cue', u.cue, !!this.cue && !this.replayMode, (el, v) => el.classList.toggle('show', v));
     if (this.challenge) this.set('chal', u.chal, `🎯 ${this.challenge.title} · ${this.challenge.live(this)}`, txt);
     this.drawMap();
-    this.updateGhost();
-    // live delta to the reference lap, ten times a second so it can be read
-    this.deltaT += dt;
-    if (this.deltaT >= .1) {
-      this.deltaT = 0;
-      const el = u.delta, ref = this.state === 'race' && !this.pitStop && !this.lapPit ? this.refTimeAt(this.progress()) : null;
-      if (ref == null) el.classList.remove('show');
-      else {
-        const d = this.raceT - this.lapStart - ref;
-        el.textContent = `${d < 0 ? '−' : '+'}${Math.abs(d).toFixed(2)}`;
-        el.classList.toggle('ahead', d < 0);
-        el.classList.add('show');
-      }
-    }
-    // engine sound
-    const quiet = this.paused && !this.replayMode;
-    if (this.audio) {
-      if (!quiet) this.audio.update({ rpm: this.rpm || 4000, thr: c.thr, v: c.v, slip: c.slip, lock: this.lock || 0, surface: this.surface || 'road', state: this.state, deploy: this.replayMode ? 0 : this.deploy, harvest: !this.replayMode && this.harvesting, wet: this.wet });
-    } else {
-      const E = window.PW_Engine; // synth fallback if the recordings couldn't load
-      if (E && E.on && !quiet) E.drive(this.rpm || 4000, .05 + c.thr * .09);
-    }
   }
 
   destroy() {
@@ -2803,6 +3036,7 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
     ['gCoach', 'gCue', 'gChal', 'gMirror', 'gDmg', 'gBoxCall'].forEach(id => $('#' + id).classList.remove('show'));
     if (window.PW_Engine && PW_Engine.nodes) PW_Engine.vol(0, .2);
     if (this.audio) this.audio.destroy();
+    if (!this.scene) return;               // cancelled before anything was drawn
     this.scene.traverse(o => {
       if (o.geometry) o.geometry.dispose();
       if (o.material) [].concat(o.material).forEach(m => { if (m.map) m.map.dispose(); m.dispose(); });

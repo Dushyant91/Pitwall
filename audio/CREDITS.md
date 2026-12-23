@@ -12,3 +12,6 @@ These files and those changes are shared under the same licence.
 | `engine-v8.mp3` | [Williams-Cosworth FW32 (2010).ogg](https://commons.wikimedia.org/wiki/File:Williams-Cosworth_FW32_(2010).ogg) | Idle / low-RPM engine loop |
 | `tyres-burnout.mp3` | [Red-Bull-Cosworth-STR1-2006-David-Coulthard.ogg](https://commons.wikimedia.org/wiki/File:Red-Bull-Cosworth-STR1-2006-David-Coulthard.ogg) | Tyre squeal / lock-ups |
 | `race-start.mp3` | [F1-start-echoing-in-the-grounds-of-Goodwood-House.ogg](https://commons.wikimedia.org/wiki/File:F1-start-echoing-in-the-grounds-of-Goodwood-House.ogg) | Grid ambience and field launch |
+
+`clips/` holds the short parts of these recordings that the game plays, cut out unchanged by
+`tools/build-lite-assets.mjs` and shared under the same licence.

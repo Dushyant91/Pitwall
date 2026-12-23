@@ -19,7 +19,9 @@ addEventListener('scroll', () => {
   const max = document.documentElement.scrollHeight - innerHeight;
   prog.style.transform = `scaleX(${max > 0 ? y / max : 0})`;
 }, { passive: true });
-$('#burger').addEventListener('click', () => $('.nav-links').classList.toggle('open'));
+const menuOpen = on => { $('.nav-links').classList.toggle('open', on); $('#burger').setAttribute('aria-expanded', on); };
+$('#burger').addEventListener('click', () => menuOpen(!$('.nav-links').classList.contains('open')));
+document.addEventListener('pointerdown', e => { if (!e.target.closest('.nav-links, #burger')) menuOpen(false); });
 
 /* reveal on scroll */
 const revObs = new IntersectionObserver(entries => entries.forEach(e => {

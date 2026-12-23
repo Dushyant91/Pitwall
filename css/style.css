@@ -1026,3 +1026,80 @@ body.in-game, body.in-game .game button { cursor: default; }
   .cmp-pick { gap: 8px; }
   .cmp-pick select { padding: 10px 12px; font-size: 13px; }
 }
+
+/* =========================================================
+   PHONES — page layout
+   ========================================================= */
+main { overflow-x: hidden; overflow-x: clip; }            /* the tilted banner must not widen the page */
+.part-chips, .ds-touch, .ds-quick { display: none; }
+.nav-drive-btn, .logo, .sound-btn, .burger { flex-shrink: 0; }
+.ds-touch { flex-direction: column; gap: 8px; margin-top: 16px; font-size: 14px; color: var(--mute); }
+.ds-touch b { color: #fff; }
+.gl-search input { padding-right: 96px; }
+.g-loading.failed .g-spin { display: none; }
+.g-loading span { padding: 0 24px; }
+@media (pointer: coarse) {
+  .ds-keys, .ft-keys { display: none; }
+  .ds-touch { display: flex; }
+}
+@media (max-width: 1100px) {
+  .nav-links { background: #07070b; max-height: calc(100vh - 64px); max-height: calc(100dvh - 64px); overflow-y: auto; }
+  .nav-links a { display: block; font-size: 14px; padding: 11px 12px; }
+  .burger { padding: 12px 8px; }
+}
+@media (max-width: 760px) {
+  .page-drive .ds-quick { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 900; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px)); background: #0a0a10; border-top: 1px solid var(--line); transition: transform .3s var(--ease), visibility .3s; }
+  .ds-quick.off { transform: translateY(110%); visibility: hidden; }
+  .ds-quick div { min-width: 0; }
+  .ds-quick small { display: block; font-size: 11px; letter-spacing: .12em; color: var(--mute); }
+  .ds-quick b { display: block; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ds-quick .btn { flex-shrink: 0; padding: 13px 20px; font-size: 13px; }
+  .page-drive footer { padding-bottom: 90px; }
+  .ds-car { min-height: 44px; }
+}
+@media (max-width: 640px) {
+  #nav { gap: 12px; }
+  .rank-chip { margin-left: auto; } .nav-drive-btn { margin-left: 0; }
+  .page-drive .nav-drive-btn { margin-left: auto; }
+  .sound-btn { display: block; }
+  /* first screen: the numbers, then the car, with nothing on top of each other */
+  #hero { padding-bottom: 170px; min-height: 100svh; }
+  .hero-stats { display: grid; grid-template-columns: auto auto; justify-content: start; gap: 20px 40px; margin-top: 40px; }
+  .hero-car-track { bottom: 34px; height: 100px; }
+  .scroll-hint { display: none; }
+  .hero-kicker { font-size: 11px; letter-spacing: .14em; }
+  .ht-line { font-size: min(54px, 13.4vw); }
+  .ht-line.big { font-size: min(80px, 21vw); }
+  .tyre-lab, .tyre-info { min-width: 0; } .tyre-lab { grid-template-columns: minmax(0, 1fr); }
+  .tt-bar { width: min(200px, 42vw); }
+  /* car parts by name, as the dots are too small to label */
+  .hotspot { width: 18px; height: 18px; margin: -9px 0 0 -9px; }
+  .hotspot::before, .hotspot::after { animation: none; opacity: .5; transform: scale(1.35); }
+  .anatomy { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .part-chips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 2px; position: relative; }
+  .part-chips::-webkit-scrollbar { display: none; }
+  .part-chips button { flex-shrink: 0; min-height: 42px; padding: 8px 16px; border-radius: 30px; border: 1px solid var(--line); background: var(--panel); font-size: 14px; font-weight: 700; }
+  .part-chips button.active { background: var(--cyan); border-color: var(--cyan); color: #000; }
+  .part-panel { padding: 26px 22px; }
+  .wk-detail, .quiz { padding: 28px 22px; }
+  /* nothing smaller than 11px */
+  .tl-btn small, .tc-titles small, .tv-stats small, .tv-lap span, .tv-rec small, .aero-toggle span, .cmp-row .cl, .mc-stats small, .qz-lvl, .ds-opts small, .dsp-info small { font-size: 11px; letter-spacing: .06em; }
+  .cc { font-size: 11px !important; } .tl-btn .fl .cc { width: 34px; }
+  .qz-top { letter-spacing: .08em; }
+  .toast { left: 16px; right: 16px; bottom: 16px; text-align: center; }
+}
+@media (max-width: 370px) { .tv-round { font-size: 40px; } .rank-chip { display: none; } .page-drive .nav-drive-btn, .sound-btn { margin-left: auto; } #nav { gap: 8px; } .sound-btn + .burger { margin-left: 0; } }
+/* blurring what is behind each panel, every frame, slows a phone down a lot */
+.touch .g-box, .touch .g-target, .touch .g-map-wrap, .touch .g-dash, .touch .g-btns button, .touch .g-replay, .touch .g-photo { backdrop-filter: none; background: rgba(8,8,12,.78); }
+.touch .g-chal, .touch .g-coach { backdrop-filter: none; }
+/* game: readable labels, and room for the buttons beside the map on small phones */
+.touch .g-touch .tb-boost { font-size: 12px; }
+@media (max-width: 760px), (max-height: 520px) {
+  .touch .g-box small, .touch .g-speed small, .touch .g-target small { font-size: 9px; letter-spacing: .08em; }
+}
+@media (max-width: 360px) and (orientation: portrait) {
+  .touch .g-map-wrap canvas { width: 72px; height: 72px; }
+  .touch .g-btns { gap: 4px; }
+  .touch .g-btns button { width: 38px; height: 38px; font-size: 13px; }
+  .game.touch { --pad: 64px; }
+}

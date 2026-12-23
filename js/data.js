@@ -1,30 +1,31 @@
 /* =========================================================
    F1 ACADEMY OF SPEED — DATA
    Figures are accurate to the best public knowledge for the
-   2026 regulation era; results are shown up to the 2025 season.
+   2026 regulation era; results are shown up to the end of the
+   2026 season.
    ========================================================= */
 
 const TEAMS = [
   { id: 'mclaren', name: 'McLaren', full: 'McLaren Formula 1 Team', color: '#FF8000', color2: '#47C7FC',
     base: 'Woking, United Kingdom', pu: 'Mercedes', founded: 1963, wcc: 10, wdc: 13,
     drivers: [{ n: 'Lando Norris', f: '🇬🇧', note: '2025 World Champion' }, { n: 'Oscar Piastri', f: '🇦🇺', note: 'Multiple GP winner' }],
-    story: 'Founded by New Zealander Bruce McLaren. Home of Senna, Prost, Häkkinen and Hamilton. Back-to-back constructors\' titles in 2024 and 2025, and Lando Norris took the 2025 drivers\' crown.' },
+    story: 'Founded by New Zealander Bruce McLaren. Home of Senna, Prost, Häkkinen and Hamilton. Back-to-back constructors\' titles in 2024 and 2025, and Lando Norris took the 2025 drivers\' crown. In 2026 it finished fourth, one point behind Red Bull.' },
   { id: 'ferrari', name: 'Ferrari', full: 'Scuderia Ferrari HP', color: '#E8002D', color2: '#FFEB00',
     base: 'Maranello, Italy', pu: 'Ferrari', founded: 1929, wcc: 16, wdc: 15,
-    drivers: [{ n: 'Charles Leclerc', f: '🇲🇨', note: 'Qualifying specialist' }, { n: 'Lewis Hamilton', f: '🇬🇧', note: '7× World Champion' }],
-    story: 'The only team to race in every season since 1950. The most successful and most famous name in the sport, with the passionate "Tifosi" fanbase.' },
+    drivers: [{ n: 'Charles Leclerc', f: '🇲🇨', note: 'Qualifying specialist' }, { n: 'Lewis Hamilton', f: '🇬🇧', note: '7× World Champion, 106 wins' }],
+    story: 'The only team to race in every season since 1950. The most successful and most famous name in the sport, with the passionate "Tifosi" fanbase. Runner-up in the 2026 constructors\' championship.' },
   { id: 'redbull', name: 'Red Bull Racing', full: 'Oracle Red Bull Racing', color: '#3671C6', color2: '#FFD700',
     base: 'Milton Keynes, United Kingdom', pu: 'Red Bull Ford', founded: 2005, wcc: 6, wdc: 8,
-    drivers: [{ n: 'Max Verstappen', f: '🇳🇱', note: '4× World Champion' }, { n: 'Isack Hadjar', f: '🇫🇷', note: 'Promoted for 2026' }],
-    story: 'Built from the old Jaguar team. Won four titles with Vettel (2010–13) and four with Verstappen (2021–24). From 2026 it builds its own engine with Ford.' },
+    drivers: [{ n: 'Max Verstappen', f: '🇳🇱', note: '4× World Champion, 2026 runner-up' }, { n: 'Isack Hadjar', f: '🇫🇷', note: 'Promoted for 2026' }],
+    story: 'Built from the old Jaguar team. Won four titles with Vettel (2010–13) and four with Verstappen (2021–24). Since 2026 it has built its own engine with Ford, and Verstappen won five races with it that year.' },
   { id: 'mercedes', name: 'Mercedes', full: 'Mercedes-AMG PETRONAS F1 Team', color: '#27F4D2', color2: '#C0C0C0',
-    base: 'Brackley, United Kingdom', pu: 'Mercedes', founded: 2010, wcc: 8, wdc: 9,
-    drivers: [{ n: 'George Russell', f: '🇬🇧', note: 'Multiple GP winner' }, { n: 'Kimi Antonelli', f: '🇮🇹', note: 'Teenage prodigy' }],
-    story: 'Took eight constructors\' titles in a row (2014–2021), the longest streak in F1 history. Known as the "Silver Arrows".' },
+    base: 'Brackley, United Kingdom', pu: 'Mercedes', founded: 2010, wcc: 9, wdc: 10,
+    drivers: [{ n: 'George Russell', f: '🇬🇧', note: 'Multiple GP winner' }, { n: 'Kimi Antonelli', f: '🇮🇹', note: '2026 World Champion' }],
+    story: 'Took eight constructors\' titles in a row (2014–2021), the longest streak in F1 history. Known as the "Silver Arrows". It won both titles again in 2026, with Kimi Antonelli as champion.' },
   { id: 'aston', name: 'Aston Martin', full: 'Aston Martin Aramco F1 Team', color: '#229971', color2: '#CEDC00',
     base: 'Silverstone, United Kingdom', pu: 'Honda', founded: 2021, wcc: 0, wdc: 0,
     drivers: [{ n: 'Fernando Alonso', f: '🇪🇸', note: '2× World Champion' }, { n: 'Lance Stroll', f: '🇨🇦', note: 'Podium finisher' }],
-    story: 'A brand new factory and wind tunnel, star designer Adrian Newey, and works Honda engines from 2026. One of the most ambitious projects on the grid.' },
+    story: 'A brand new factory and wind tunnel, star designer Adrian Newey, and works Honda engines since 2026. One of the most ambitious projects on the grid.' },
   { id: 'alpine', name: 'Alpine', full: 'BWT Alpine F1 Team', color: '#0093CC', color2: '#FF87BC',
     base: 'Enstone, United Kingdom', pu: 'Mercedes', founded: 1981, wcc: 2, wdc: 2,
     drivers: [{ n: 'Pierre Gasly', f: '🇫🇷', note: 'Monza 2020 winner' }, { n: 'Franco Colapinto', f: '🇦🇷', note: 'Fan favourite' }],
@@ -37,21 +38,22 @@ const TEAMS = [
     base: 'Faenza, Italy', pu: 'Red Bull Ford', founded: 1985, wcc: 0, wdc: 0,
     drivers: [{ n: 'Liam Lawson', f: '🇳🇿', note: 'Aggressive racer' }, { n: 'Arvid Lindblad', f: '🇬🇧', note: '2026 rookie' }],
     story: 'Red Bull\'s second team, formerly Minardi and Toro Rosso. Vettel took a famous first win here at Monza in 2008.' },
-  { id: 'audi', name: 'Audi', full: 'Audi F1 Team', color: '#F2003C', color2: '#C8C8C8',
+  { id: 'audi', name: 'Audi', full: 'Audi Revolut F1 Team', color: '#F2003C', color2: '#C8C8C8',
     base: 'Hinwil, Switzerland', pu: 'Audi', founded: 1993, wcc: 0, wdc: 0,
     drivers: [{ n: 'Nico Hülkenberg', f: '🇩🇪', note: 'Veteran, maiden podium 2025' }, { n: 'Gabriel Bortoleto', f: '🇧🇷', note: 'F2 & F3 champion' }],
-    story: 'The German manufacturer took over Sauber and makes its works F1 debut in 2026, building its own power unit in Neuburg, Germany.' },
+    story: 'The German manufacturer took over Sauber and made its works F1 debut in 2026, building its own power unit in Neuburg, Germany.' },
   { id: 'haas', name: 'Haas', full: 'TGR Haas F1 Team', color: '#B6BABD', color2: '#E10600',
     base: 'Kannapolis, USA', pu: 'Ferrari', founded: 2016, wcc: 0, wdc: 0,
-    drivers: [{ n: 'Esteban Ocon', f: '🇫🇷', note: 'Hungary 2021 winner' }, { n: 'Oliver Bearman', f: '🇬🇧', note: 'Rising star' }],
-    story: 'An American team run lean, buying many parts from Ferrari. It works with Toyota on development.' },
+    drivers: [{ n: 'Esteban Ocon', f: '🇫🇷', note: 'Hungary 2021 winner, left late in 2026' }, { n: 'Oliver Bearman', f: '🇬🇧', note: 'Rising star' }],
+    story: 'An American team run lean, buying many parts from Ferrari. It works with Toyota on development. Rafael Câmara joins Bearman for 2027.' },
   { id: 'cadillac', name: 'Cadillac', full: 'Cadillac Formula 1 Team', color: '#E6C36A', color2: '#1A1A1A',
     base: 'Fishers (USA) & Silverstone (UK)', pu: 'Ferrari (own GM unit planned)', founded: 2026, wcc: 0, wdc: 0,
     drivers: [{ n: 'Sergio Pérez', f: '🇲🇽', note: '6× GP winner' }, { n: 'Valtteri Bottas', f: '🇫🇮', note: '10× GP winner' }],
-    story: 'Backed by General Motors, it is the 11th team, the first new entry since 2016. It runs Ferrari engines while GM develops its own.' },
+    story: 'Backed by General Motors, it joined in 2026 as the 11th team, the first new entry since 2016. It runs Ferrari engines while GM develops its own.' },
 ];
 
-/* Track shapes are SCHEMATIC (simplified, not to scale), 0–100 coordinate space. */
+/* Track shapes are SCHEMATIC (simplified, not to scale), 0–100 coordinate space.
+   simLen: the length the Drive game builds, kept when `len` was corrected so saved ghosts still fit. */
 const TRACKS = [
   { id: 'aus', gp: 'Australian GP', circuit: 'Albert Park', city: 'Melbourne', flag: '🇦🇺', len: 5.278, laps: 58, turns: 14, first: 1996, rec: '1:19.813 · C. Leclerc (2024)', type: 'Street / Parkland',
     fact: 'Roads around a lake that are open to the public for the rest of the year. The traditional season opener.', pts: [[20,72],[14,52],[20,32],[38,18],[60,14],[80,22],[89,40],[84,55],[73,60],[78,74],[64,86],[44,83],[30,82]] },
@@ -60,9 +62,9 @@ const TRACKS = [
   { id: 'jpn', gp: 'Japanese GP', circuit: 'Suzuka', city: 'Suzuka', flag: '🇯🇵', len: 5.807, laps: 53, turns: 18, first: 1987, rec: '1:30.965 · K. Antonelli (2025)', type: 'Permanent',
     fact: 'The only figure-of-eight circuit on the calendar. A bridge carries one part over another. Drivers love its "S" curves.', pts: [[12,70],[28,58],[36,46],[28,36],[38,24],[52,28],[62,44],[74,56],[90,52],[88,36],[72,30],[56,44],[44,60],[34,76],[18,84]] },
   { id: 'bhr', gp: 'Bahrain GP', circuit: 'Bahrain International', city: 'Sakhir', flag: '🇧🇭', len: 5.412, laps: 57, turns: 15, first: 2004, rec: '1:31.447 · P. de la Rosa (2005)', type: 'Permanent (night)',
-    fact: 'Built in the desert. Sand blowing onto the track and a rough surface make it very hard on the rear tyres.', pts: [[15,82],[15,22],[30,15],[38,26],[30,40],[45,46],[62,30],[82,22],[90,34],[72,48],[86,62],[86,80],[60,74],[40,86]] },
+    fact: 'Built in the desert. Sand blowing onto the track and a rough surface make it very hard on the rear tyres. The 2026 race moved to Sepang in Malaysia.', pts: [[15,82],[15,22],[30,15],[38,26],[30,40],[45,46],[62,30],[82,22],[90,34],[72,48],[86,62],[86,80],[60,74],[40,86]] },
   { id: 'sau', gp: 'Saudi Arabian GP', circuit: 'Jeddah Corniche', city: 'Jeddah', flag: '🇸🇦', len: 6.174, laps: 50, turns: 27, first: 2021, rec: '1:30.734 · L. Hamilton (2021)', type: 'Street (night)',
-    fact: 'The fastest street circuit in the world, averaging over 250 km/h. Its walls are inches away through blind, flat-out corners.', pts: [[40,92],[34,78],[38,64],[32,50],[36,36],[30,22],[38,8],[52,10],[56,24],[62,38],[58,52],[64,66],[60,80],[52,94]] },
+    fact: 'The fastest street circuit in the world, averaging over 250 km/h. Its walls are inches away through blind, flat-out corners. The 2026 race was cancelled.', pts: [[40,92],[34,78],[38,64],[32,50],[36,36],[30,22],[38,8],[52,10],[56,24],[62,38],[58,52],[64,66],[60,80],[52,94]] },
   { id: 'mia', gp: 'Miami GP', circuit: 'Miami International Autodrome', city: 'Miami', flag: '🇺🇸', len: 5.412, laps: 57, turns: 19, first: 2022, rec: '1:29.708 · M. Verstappen (2023)', type: 'Temporary',
     fact: 'Laid out around the Hard Rock Stadium car park, complete with a fake marina. A tight chicane section contrasts with three long straights.', pts: [[10,40],[22,24],[40,20],[48,30],[44,42],[60,40],[70,28],[90,30],[92,48],[80,58],[60,62],[52,76],[30,80],[12,64]] },
   { id: 'can', gp: 'Canadian GP', circuit: 'Gilles Villeneuve', city: 'Montréal', flag: '🇨🇦', len: 4.361, laps: 70, turns: 14, first: 1978, rec: '1:13.078 · V. Bottas (2019)', type: 'Semi-street',
@@ -70,8 +72,8 @@ const TRACKS = [
   { id: 'mco', gp: 'Monaco GP', circuit: 'Circuit de Monaco', city: 'Monte Carlo', flag: '🇲🇨', len: 3.337, laps: 78, turns: 19, first: 1950, rec: '1:12.909 · L. Hamilton (2021)', type: 'Street',
     fact: 'The slowest, tightest and most glamorous race. Overtaking is almost impossible, so qualifying is everything. It has the tunnel and the hairpin.', pts: [[10,62],[20,46],[34,40],[44,26],[60,20],[70,30],[64,40],[76,46],[90,50],[92,62],[80,66],[60,62],[46,70],[30,76],[16,72]] },
   { id: 'esp', gp: 'Barcelona-Catalunya GP', circuit: 'Circuit de Barcelona-Catalunya', city: 'Barcelona', flag: '🇪🇸', len: 4.657, laps: 66, turns: 14, first: 1991, rec: '1:15.743 · O. Piastri (2025)', type: 'Permanent',
-    fact: 'Teams test here so often that it is the benchmark track: "a car that\'s fast in Barcelona is fast everywhere."', pts: [[12,80],[12,26],[26,14],[40,22],[56,16],[80,20],[90,34],[78,44],[62,40],[56,54],[74,60],[86,74],[60,86],[34,86]] },
-  { id: 'aut', gp: 'Austrian GP', circuit: 'Red Bull Ring', city: 'Spielberg', flag: '🇦🇹', len: 4.318, laps: 71, turns: 10, first: 1970, rec: '1:05.619 · C. Sainz (2020)', type: 'Permanent',
+    fact: 'Teams test here so often that it is the benchmark track: "a car that\'s fast in Barcelona is fast everywhere." It is not on the 2027 calendar.', pts: [[12,80],[12,26],[26,14],[40,22],[56,16],[80,20],[90,34],[78,44],[62,40],[56,54],[74,60],[86,74],[60,86],[34,86]] },
+  { id: 'aut', gp: 'Austrian GP', circuit: 'Red Bull Ring', city: 'Spielberg', flag: '🇦🇹', len: 4.326, simLen: 4.318, laps: 71, turns: 10, first: 1970, rec: '1:07.924 · O. Piastri (2025)', type: 'Permanent',
     fact: 'Only 10 corners and one of the shortest lap times of the year. It runs up and down the Styrian hills with huge elevation changes.', pts: [[10,72],[30,34],[52,10],[60,18],[48,40],[70,46],[90,58],[88,72],[70,70],[50,80],[28,86]] },
   { id: 'gbr', gp: 'British GP', circuit: 'Silverstone', city: 'Silverstone', flag: '🇬🇧', len: 5.891, laps: 52, turns: 18, first: 1950, rec: '1:27.097 · M. Verstappen (2020)', type: 'Permanent',
     fact: 'The very first World Championship race was held here in 1950, on an old WWII airfield. Maggotts–Becketts is a legendary high-speed sequence.', pts: [[30,86],[14,72],[20,56],[34,50],[28,36],[42,20],[58,26],[70,14],[86,24],[80,40],[90,56],[76,66],[60,60],[50,76]] },
@@ -80,14 +82,14 @@ const TRACKS = [
   { id: 'hun', gp: 'Hungarian GP', circuit: 'Hungaroring', city: 'Budapest', flag: '🇭🇺', len: 4.381, laps: 70, turns: 14, first: 1986, rec: '1:16.627 · L. Hamilton (2020)', type: 'Permanent',
     fact: 'Twisty and slow, it is often called "Monaco without the walls". It was the first F1 race behind the Iron Curtain.', pts: [[14,78],[14,24],[30,16],[36,30],[50,26],[66,14],[84,22],[78,38],[90,50],[72,60],[58,50],[46,62],[64,80],[40,88]] },
   { id: 'ned', gp: 'Dutch GP', circuit: 'Zandvoort', city: 'Zandvoort', flag: '🇳🇱', len: 4.259, laps: 72, turns: 14, first: 1952, rec: '1:11.097 · L. Hamilton (2021)', type: 'Permanent',
-    fact: 'Built among sand dunes, with steeply banked corners (up to 18°), and a sea of orange fans. The race leaves the calendar after 2026.', pts: [[16,70],[12,40],[24,20],[44,16],[52,30],[42,44],[60,52],[80,40],[92,52],[84,72],[60,82],[36,84]] },
-  { id: 'ita', gp: 'Italian GP', circuit: 'Monza', city: 'Monza', flag: '🇮🇹', len: 5.793, laps: 53, turns: 11, first: 1950, rec: '1:21.046 · R. Barrichello (2004)', type: 'Permanent',
+    fact: 'Built among sand dunes, with steeply banked corners (up to 18°), and a sea of orange fans. The 2026 race was its last before leaving the calendar.', pts: [[16,70],[12,40],[24,20],[44,16],[52,30],[42,44],[60,52],[80,40],[92,52],[84,72],[60,82],[36,84]] },
+  { id: 'ita', gp: 'Italian GP', circuit: 'Monza', city: 'Monza', flag: '🇮🇹', len: 5.793, laps: 53, turns: 11, first: 1950, rec: '1:20.901 · L. Norris (2025)', type: 'Permanent',
     fact: 'The "Temple of Speed". Cars spend about 80% of the lap at full throttle and reach about 350 km/h. Teams bring special low-downforce wings.', pts: [[14,78],[14,30],[24,14],[40,14],[46,24],[70,24],[88,18],[94,34],[86,50],[86,76],[60,86],[30,86]] },
-  { id: 'mad', gp: 'Spanish GP', circuit: 'Madring', city: 'Madrid', flag: '🇪🇸', len: 5.47, laps: 57, turns: 22, first: 2026, rec: 'New for 2026', type: 'Street / Hybrid',
-    fact: 'A brand-new venue around the IFEMA exhibition centre, with a steeply banked corner nicknamed "La Monumental".', pts: [[12,60],[20,40],[36,30],[50,16],[68,18],[78,34],[66,46],[82,58],[92,74],[76,84],[56,76],[40,84],[22,78]] },
+  { id: 'mad', gp: 'Spanish GP', circuit: 'Madring', city: 'Madrid', flag: '🇪🇸', len: 5.414, simLen: 5.47, laps: 57, turns: 22, first: 2026, rec: '1:35.587 · G. Russell (2026)', type: 'Street / Hybrid',
+    fact: 'A brand-new venue around the IFEMA exhibition centre, with a steeply banked corner nicknamed "La Monumental". Kimi Antonelli won the first race here in 2026.', pts: [[12,60],[20,40],[36,30],[50,16],[68,18],[78,34],[66,46],[82,58],[92,74],[76,84],[56,76],[40,84],[22,78]] },
   { id: 'aze', gp: 'Azerbaijan GP', circuit: 'Baku City Circuit', city: 'Baku', flag: '🇦🇿', len: 6.003, laps: 51, turns: 20, first: 2016, rec: '1:43.009 · C. Leclerc (2019)', type: 'Street',
     fact: 'It combines a 2 km flat-out straight with a castle section only 7.6 m wide. Chaos is almost guaranteed.', pts: [[8,70],[8,40],[20,30],[34,34],[40,20],[48,14],[54,24],[66,30],[86,28],[94,40],[86,60],[64,74],[36,80]] },
-  { id: 'sgp', gp: 'Singapore GP', circuit: 'Marina Bay', city: 'Singapore', flag: '🇸🇬', len: 4.940, laps: 62, turns: 19, first: 2008, rec: '1:34.486 · D. Ricciardo (2024)', type: 'Street (night)',
+  { id: 'sgp', gp: 'Singapore GP', circuit: 'Marina Bay', city: 'Singapore', flag: '🇸🇬', len: 4.927, simLen: 4.94, laps: 62, turns: 19, first: 2008, rec: '1:33.808 · L. Hamilton (2025)', type: 'Street (night)',
     fact: 'F1\'s original night race. Heat and humidity mean drivers can lose up to 3 kg of body weight in sweat.', pts: [[10,62],[14,34],[30,26],[46,30],[60,16],[80,20],[92,36],[80,48],[86,64],[70,76],[50,70],[36,82],[18,78]] },
   { id: 'usa', gp: 'United States GP', circuit: 'Circuit of the Americas', city: 'Austin', flag: '🇺🇸', len: 5.513, laps: 56, turns: 20, first: 2012, rec: '1:36.169 · C. Leclerc (2019)', type: 'Permanent',
     fact: 'Turn 1 sits at the top of a steep 40 m climb. The esses borrow ideas from Silverstone and Suzuka.', pts: [[10,72],[16,30],[24,18],[34,30],[44,22],[54,32],[64,24],[74,34],[92,40],[80,54],[60,56],[70,70],[52,84],[28,82]] },
@@ -95,11 +97,11 @@ const TRACKS = [
     fact: 'At 2,285 m altitude the air is thin, so there is less downforce and cooling. Cars run Monaco-level wings and still hit top speeds.', pts: [[10,40],[86,30],[94,42],[80,52],[86,66],[70,74],[52,70],[44,82],[28,84],[22,68],[12,58]] },
   { id: 'bra', gp: 'São Paulo GP', circuit: 'Interlagos', city: 'São Paulo', flag: '🇧🇷', len: 4.309, laps: 71, turns: 15, first: 1973, rec: '1:10.540 · V. Bottas (2018)', type: 'Permanent',
     fact: 'Run anti-clockwise in a natural bowl. Sudden rain and dramatic title deciders are a tradition here.', pts: [[60,14],[30,18],[14,34],[24,46],[44,40],[56,52],[40,64],[22,72],[36,88],[62,84],[84,66],[90,40],[80,22]] },
-  { id: 'lvg', gp: 'Las Vegas GP', circuit: 'Las Vegas Strip', city: 'Las Vegas', flag: '🇺🇸', len: 6.201, laps: 50, turns: 17, first: 2023, rec: '1:34.876 · L. Norris (2024)', type: 'Street (night)',
+  { id: 'lvg', gp: 'Las Vegas GP', circuit: 'Las Vegas Strip', city: 'Las Vegas', flag: '🇺🇸', len: 6.201, laps: 50, turns: 17, first: 2023, rec: '1:33.365 · M. Verstappen (2025)', type: 'Street (night)',
     fact: 'A Saturday-night race down the famous Strip past the casinos. Cold desert temperatures make it hard to warm up the tyres.', pts: [[12,70],[10,46],[22,40],[30,26],[44,22],[90,20],[92,32],[60,40],[66,56],[90,64],[88,80],[30,84]] },
   { id: 'qat', gp: 'Qatar GP', circuit: 'Lusail International', city: 'Lusail', flag: '🇶🇦', len: 5.419, laps: 57, turns: 16, first: 2021, rec: '1:22.384 · L. Norris (2024)', type: 'Permanent (night)',
     fact: 'Built for MotoGP, it is full of fast, flowing medium-speed corners that put huge loads on the tyres and the drivers\' necks.', pts: [[14,80],[12,30],[26,16],[44,20],[40,34],[56,40],[70,24],[88,28],[90,46],[76,56],[86,72],[66,84],[40,86]] },
-  { id: 'abu', gp: 'Abu Dhabi GP', circuit: 'Yas Marina', city: 'Abu Dhabi', flag: '🇦🇪', len: 5.281, laps: 58, turns: 16, first: 2009, rec: '1:25.637 · M. Verstappen (2021)', type: 'Permanent (twilight)',
+  { id: 'abu', gp: 'Abu Dhabi GP', circuit: 'Yas Marina', city: 'Abu Dhabi', flag: '🇦🇪', len: 5.281, laps: 58, turns: 16, first: 2009, rec: '1:25.637 · K. Magnussen (2024)', type: 'Permanent (twilight)',
     fact: 'Starts in daylight and ends under floodlights. The traditional season finale, it passes under the famous hotel and has decided several titles.', pts: [[10,40],[22,24],[40,30],[52,16],[70,20],[92,30],[88,46],[64,52],[70,66],[88,74],[76,88],[48,82],[30,70],[14,60]] },
 ];
 
@@ -162,13 +164,14 @@ const TIMELINE = [
   { y: 2023, t: 'Record Breaker', d: 'Verstappen won 19 of 22 races, the most dominant season ever.' },
   { y: 2025, t: 'Papaya Crown', d: 'Lando Norris became champion at the Abu Dhabi finale, and McLaren took back-to-back constructors\' titles.' },
   { y: 2026, t: 'A New Era', d: 'Smaller, lighter cars, active aero, 50/50 hybrid power and 100% sustainable fuel. Audi and Cadillac joined, making 11 teams.' },
+  { y: 2026, t: 'Italy\'s New Champion', d: 'Kimi Antonelli became the youngest champion ever and the first from Italy since 1953. He won 10 of the 23 races, and Mercedes took its ninth constructors\' title.' },
 ];
 
 const LEGENDS = [
-  { n: 'Lewis Hamilton', f: '🇬🇧', titles: 7, wins: '105', era: '2007–' },
+  { n: 'Lewis Hamilton', f: '🇬🇧', titles: 7, wins: '106', era: '2007–' },
   { n: 'Michael Schumacher', f: '🇩🇪', titles: 7, wins: '91', era: '1991–2012' },
   { n: 'Juan Manuel Fangio', f: '🇦🇷', titles: 5, wins: '24', era: '1950–58' },
-  { n: 'Max Verstappen', f: '🇳🇱', titles: 4, wins: '70+', era: '2015–' },
+  { n: 'Max Verstappen', f: '🇳🇱', titles: 4, wins: '76', era: '2015–' },
   { n: 'Sebastian Vettel', f: '🇩🇪', titles: 4, wins: '53', era: '2007–22' },
   { n: 'Alain Prost', f: '🇫🇷', titles: 4, wins: '51', era: '1980–93' },
   { n: 'Ayrton Senna', f: '🇧🇷', titles: 3, wins: '41', era: '1984–94' },
@@ -224,7 +227,7 @@ const QUIZ = [
   { q: 'What is the approximate electrical power of the 2026 MGU-K?', a: ['120 kW', '200 kW', '350 kW', '600 kW'], c: 2, lvl: 3 },
   { q: 'Which power unit component was removed for 2026?', a: ['MGU-K', 'Turbocharger', 'MGU-H', 'Energy Store'], c: 2, lvl: 3 },
   { q: 'What is "porpoising"?', a: ['Driving through a puddle', 'High-speed bouncing in ground-effect cars', 'A spin into gravel', 'A tyre failure'], c: 1, lvl: 3 },
-  { q: 'Who won the 2025 Drivers\' Championship?', a: ['Max Verstappen', 'Oscar Piastri', 'Lando Norris', 'Charles Leclerc'], c: 2, lvl: 1 },
+  { q: 'Who won the 2026 Drivers\' Championship?', a: ['Max Verstappen', 'George Russell', 'Kimi Antonelli', 'Lando Norris'], c: 2, lvl: 1 },
   { q: 'Roughly what is the ideal tyre operating temperature?', a: ['40–60 °C', '90–110 °C', '150–180 °C', '200 °C+'], c: 1, lvl: 3 },
 ];
 
