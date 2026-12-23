@@ -308,6 +308,9 @@ function idealLap(line, mu) {
 }
 const HELP = [.3, .3];   // Easy: share of the steering done for you mid-road, and extra near the edge
 const STEER_OVER = 1.12;            // full lock asks for this much of the front tyres' grip
+const TURN_GRIP = 1.18;             // extra cornering grip on top of the reference laps, so the car answers the wheel
+// how fast the wheel turns, in locks per second: keys and arrows, back to straight, sticks and tilt, the AI demo driver
+const WHEEL = { key: 9, back: 10, analog: 12, ai: 3.4 };
 const OFFS_MAX = 3;                 // run-offs in one lap before it is deleted
 const targetCache = new Map();
 /** medal lap times for a track, difficulty and weather: { fly: [gold, silver, bronze], stand: [...] } */
@@ -2210,12 +2213,12 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
       return best;
     };
     // steering: the side of the middle picks the direction, the distance from it how much
-    // (gentle near the middle, full on the arrows)
+    // (gentler close to the middle, full lock on the arrows)
     const [cl, cr] = ['left', 'right'].map(k => pads.find(b => b.dataset.k === k));
     const mid = b => { const r = b.getBoundingClientRect(); return (r.left + r.right) / 2; };
     const steerTo = (id, x) => {
       const a = mid(cl), z = mid(cr), m = (a + z) / 2;
-      this.steerAmt = .25 + .75 * clamp(Math.abs(x - m) / ((z - a) / 2 * .85), 0, 1);
+      this.steerAmt = .5 + .5 * clamp(Math.abs(x - m) / ((z - a) / 2 * .5), 0, 1);
       fingers.set(id, x < m ? cl : cr); sync();
     };
     on(overlay, 'pointerdown', e => {
@@ -2293,8 +2296,8 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
   /** steering by tilting the phone: 0 when off or while a finger holds an arrow */
   tiltSteer() {
     if (!this.tiltOn || this.tilt == null) return 0;
-    const a = Math.abs(this.tilt) - 2;                         // degrees; 2 of dead zone, full lock at 26
-    return a <= 0 ? 0 : -Math.sign(this.tilt) * Math.pow(Math.min(1, a / 24), 1.2);
+    const a = Math.abs(this.tilt) - 2;                         // degrees; 2 of dead zone, full lock at 18
+    return a <= 0 ? 0 : -Math.sign(this.tilt) * Math.pow(Math.min(1, a / 16), 1.1);
   }
   bindTilt(on) {
     this.tiltOn = overlay.classList.contains('touch') && this.opt.steer === 'tilt';
@@ -2853,8 +2856,9 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
     const soon = this.lat + (Math.sin(mh) * this.nx[i] + Math.cos(mh) * this.nz[i]) * c.v * .6;   // where you will be in 0.6 s
     const edge = clamp((Math.abs(soon) - (this.halfW - 3.5)) / 2.5, 0, 1);
     const leftN = Math.cos(mh) * this.nx[i] - Math.sin(mh) * this.nz[i];                          // does steering left move you towards +lat?
-    const out = u * leftN * soon > 0 ? edge : 0;               // steering towards the edge you are already close to
-    return clamp(road * (HELP[0] + HELP[1] * edge) + u * .8 * (1 - out), -1, 1);
+    // steering towards an edge you are about to cross: eased off a little there, but never taken away
+    const out = u * leftN * soon > 0 ? .5 * clamp((Math.abs(soon) - (this.halfW - 1)) / 2.5, 0, 1) : 0;
+    return clamp(road * (HELP[0] + HELP[1] * edge) + u * (1 - out), -1, 1);
   }
 
   /* ---------------- physics ---------------- */
@@ -2933,7 +2937,7 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
     if (this.spinning) thrIn = 0;            // no drive in a spin, so holding the gas can't keep it going
     c.thr = approach(c.thr, this.rev ? brkIn * .5 : thrIn, dt * 6);
     c.brk = approach(c.brk, this.rev ? thrIn : brkIn, dt * 9);
-    c.steer = approach(c.steer, steerIn, dt * (analog ? 7 : steerIn ? 3.4 : 5.5));
+    c.steer = approach(c.steer, steerIn, dt * (this.ai ? (steerIn ? WHEEL.ai : 5.5) : !steerIn ? WHEEL.back : analog ? WHEEL.analog : WHEEL.key));
     // traction control for rookies and the AI: ease the throttle when the rear starts to slide
     if (assist && Math.abs(c.beta) > .05 && c.thr > .35) c.thr = Math.max(.35, c.thr - dt * 5);
     // ---- active aero: straight mode when flat out and not turning
@@ -2975,14 +2979,14 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
       const bias = (this.dmg.L - this.dmg.R) * .16;            // a damaged wing pulls the car to that side
       base = mu * (9.81 * 1.7 + .0023 * c.v * c.v * (onRoad ? 1 : .3) * (1 - .3 * dmgSum));
       const ls = clamp(-this.ax / 25, -.3, .45);               // load moves forward under braking, back under power
-      const bf = c.brk * (assist ? .55 : .8);                  // a braking tyre has less left for cornering: ease off the pedal to turn
-      const fGrip = base * (1 + .45 * ls) * (this.wingGone ? .7 : 1 - .22 * dmgSum) * Math.sqrt(1 - bf * bf);
+      const bf = c.brk * (assist ? .4 : .65);                 // a braking tyre has less left for cornering: ease off the pedal to turn
+      const fGrip = base * TURN_GRIP * (1 + .45 * ls) * (this.wingGone ? .7 : 1 - .22 * dmgSum) * Math.sqrt(1 - bf * bf);
       // full lock asks for just over what the front tyres can give at this speed: the whole
       // range of a key, thumb or stick is usable, and holding it on scrubs only a little
       const maxSteer = this.maxSteer = Math.min(.5, Math.atan(STEER_OVER * fGrip * 3.6 / Math.max(1, c.v * c.v)));
       let yaw = c.v / 3.6 * Math.tan(clamp(c.steer + bias, -1, 1) * maxSteer);
       const u = clamp(Math.max(0, drive) / (base * (assist ? .95 : .98)), 0, .95);   // rear tyres also have to put the power down
-      const rGrip = base * (1 - .45 * ls) * (assist ? 1.08 : 1) * Math.sqrt(1 - u * u);
+      const rGrip = base * TURN_GRIP * (1 - .45 * ls) * (assist ? 1.08 : 1) * Math.sqrt(1 - u * u);
       latReq = Math.abs(c.v * yaw);
       if (latReq > fGrip && c.v > 1) {                         // understeer: the front washes out
         yaw *= fGrip / latReq;
@@ -3014,7 +3018,7 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
     // ---- tyres: temperature and wear
     {
       const ty = this.tyre, C = COMPOUNDS[ty.c], amb = this.wet ? 14 : 30;
-      const usage = clamp(latReq / Math.max(1, base), 0, 1.3) + c.brk * .8 + Math.abs(c.beta) * 1.5;
+      const usage = clamp(latReq / Math.max(1, base * TURN_GRIP), 0, 1.3) + c.brk * .8 + Math.abs(c.beta) * 1.5;
       // lock-ups: hard braking on low grip (cold or worn tyres, wet, grass)
       const lockNow = c.brk > .85 && c.v > 20 ? clamp((1 - mu) * 2.5 + (this.wet ? .15 : 0), 0, 1) * (c.brk - .85) / .15 : 0;
       const heat = 7 * usage + 3.4 * c.v / 90 + (c.v > 5 ? 5 * c.slip : 0) + 9 * lockNow;
