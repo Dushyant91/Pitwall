@@ -311,6 +311,7 @@ const STEER_OVER = 1.12;            // full lock asks for this much of the front
 const TURN_GRIP = 1.18;             // extra cornering grip on top of the reference laps, so the car answers the wheel
 // how fast the wheel turns, in locks per second: keys and arrows, back to straight, sticks and tilt, the AI demo driver
 const WHEEL = { key: 9, back: 10, analog: 12, ai: 3.4 };
+const CUT_PEN = 2;                  // seconds a corner cut costs on top of the time it gained
 const OFFS_MAX = 3;                 // run-offs in one lap before it is deleted
 const targetCache = new Map();
 /** medal lap times for a track, difficulty and weather: { fly: [gold, silver, bronze], stand: [...] } */
@@ -2411,13 +2412,13 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
   }
   respawn() {
     const i = this.idx, c = this.car;
-    this.endOff();
+    const cut = this.endOff();
     c.x = this.px[i]; c.z = this.pz[i]; c.h = this.heading(i); c.v = 0; c.steer = 0; c.beta = 0;
     this.spinning = this.rev = false; this.revT = 0; this.noHit = 2.5;
     this.camSnap = true;
-    if (this.easy) return this.msg('CAR RESET', '#ffd400', 1200);
+    if (this.easy) return this.msg(cut ? `CAR RESET · CORNER CUT +${cut} s` : 'CAR RESET', '#ffd400', 1200);
     this.addPen(3);
-    this.msg('CAR RESET · +3 s', '#ffd400', 1500);
+    this.msg(`CAR RESET · +${3 + cut} s`, '#ffd400', 1500);
   }
   togglePause() {
     if (this.state === 'done' || this.replayMode || this.photo || (this.ctxLost && this.paused)) return;
@@ -2630,7 +2631,7 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
     const coachHtml = tips.length ? `<div class="gp-coach"><b>🎧 Coach</b><ul>${tips.map(t => `<li>${t}</li>`).join('')}</ul></div>` : '';
     const notes = [
       this.penalty ? `⚠ Jump start: +${this.penalty}s added to lap 1.` : '',
-      this.penTotal ? `⚠ Time penalties: +${this.penTotal}s (1 s for running off, 3 s for a reset). These laps don't become your ghost.` : '',
+      this.penTotal ? `⚠ Time penalties: +${this.penTotal}s (1 s for running off, 3 s for a reset, and the time gained plus 2 s for cutting a corner). These laps don't become your ghost.` : '',
       this.pits ? `🔧 ${this.pits} pit stop${this.pits > 1 ? 's' : ''}: pit laps don't count for medals, best laps or the ghost.` : '',
       this.wet ? '🌧 Wet race: medal targets assume full wet tyres; wet laps get their own ghost.' : '',
     ].filter(Boolean).map(n => `<p class="gp-note">${n}</p>`).join('');
@@ -3044,17 +3045,17 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
         if (v0 > 3) { if (this.audio) this.audio.thud(); this.buzz(40 + 160 * Math.min(1, into * 2), .4 + .6 * into); }
       } else c.v = approach(c.v, 0, (v0 * into * 6 + 4) * dt);   // scraping along it, or pushing against it
     } else this.wallHit = false;
-    // ---- track limits: one second for running off, the lap only for a real short cut
+    // ---- track limits: one second for running off, the time gained and more for a short cut, the lap for doing it too often
     if (racing) {
       if ((surface === 'grass' || surface === 'gravel') && absLat > this.halfW + this.kerbW + .6) {
         if (!this.offTrack) {
-          this.offTrack = { i, d: 0 }; this.limits++; this.offs++; this.lapInc.push([i, 'off']);
+          this.offTrack = { i, d: 0, t: 0 }; this.limits++; this.offs++; this.lapInc.push([i, 'off']);
           if (this.easy) this.msg('OFF THE TRACK', '#ffd400', 1000);
           else if (this.offs > OFFS_MAX) { this.lapInvalid = true; this.msg('TRACK LIMITS · LAP DELETED', '#ff5a50', 1400); }
           else { this.addPen(1); this.msg('TRACK LIMITS · +1 s', '#ffd400', 1400); }
         }
       } else if (this.offTrack && absLat < this.halfW) this.endOff();
-      if (this.offTrack) this.offTrack.d += Math.abs(c.v) * dt;
+      if (this.offTrack) { this.offTrack.d += Math.abs(c.v) * dt; this.offTrack.t += dt; }
     }
     if (surface === 'kerb' && c.v > 12) { this.kerbT -= dt; if (this.kerbT <= 0) { this.kerbT = .12; this.buzz(18, .25); } }
     if (surface === 'kerb' && c.v > 12) this.shake = Math.max(this.shake, .25);
@@ -3104,14 +3105,21 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
     this.rpm = clamp(this.rpm, 4000, 15000);
   }
   addPen(t) { this.lapPen += t; this.penTotal += t; }
-  /** back on the road (or reset): was it a short cut? Compare the lap distance gained with the distance driven */
+  /** back on the road (or reset): was it a short cut? Compare the lap distance gained with the distance driven.
+      A cut costs the time it gained, rounded up, plus CUT_PEN. Returns the seconds added */
   endOff() {
-    const o = this.offTrack; if (!o) return;
+    const o = this.offTrack; if (!o) return 0;
     this.offTrack = null;
     const adv = ((this.idx - o.i + this.N) % this.N) * this.ds;
-    if (adv < this.L / 2 && adv - o.d > 12) { this.lapInvalid = true; this.msg('CORNER CUT · LAP DELETED', '#ff5a50', 1600); }
+    if (adv >= this.L / 2 || adv - o.d <= 12) return 0;
+    const rt = this.refT, ref = rt[this.idx] - rt[o.i] + (this.idx < o.i ? rt[this.N] : 0);   // a good lap's time for the part skipped
+    const pen = CUT_PEN + Math.ceil(Math.max(ref - o.t, (adv - o.d) / Math.max(20, o.d / Math.max(o.t, .01))));
+    this.addPen(pen);
+    this.msg(`CORNER CUT · +${pen} s`, '#ff5a50', 1800);
+    return pen;
   }
   damageWing(side, sev) {
+    if (this.wingGone) return this.msg('CONTACT!', '#ff5a50', 900);   // nothing left to break until a new nose is fitted
     if (this.easy) sev *= .4;
     const d = this.dmg, was = d.L + d.R;
     d[side] = Math.min(1, d[side] + sev);
@@ -3122,7 +3130,7 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
       const last = this.lap >= this.totalLaps;             // no pit stop left to fix it
       this.msg(last ? 'FRONT WING GONE' : 'FRONT WING GONE · BOX FOR A NEW NOSE', '#ff5a50', 2200);
       if (!last) this.coach(`No front wing: much less grip at the front. ${overlay.classList.contains('touch') ? 'Tap <b>BOX</b>' : 'Press <b>B</b>'} to box at the end of the lap for a new nose.`, 6000);
-    } else this.msg(`FRONT WING DAMAGE · ${Math.round(tot * 100)}%`, '#ff8a3d', 1500);
+    } else this.msg(`FRONT WING DAMAGE · ${Math.min(100, Math.round(tot * 100))}%`, '#ff8a3d', 1500);
     this.spawnDebris(side, Math.min(5, 1 + Math.round((tot - was) * 8)));
   }
   spawnDebris(side, n) {
