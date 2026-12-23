@@ -179,7 +179,7 @@ function buildLine(T, tr) {
   if (lineCache.has(tr.id)) return lineCache.get(tr.id);
   let raw = trackOutline(tr).map(([x, y]) => new T.Vector3(x - 50, 0, y - 50));
   const L0 = new T.CatmullRomCurve3(raw, true, 'centripetal').getLength();
-  const S = tr.len * 1000 * SCALE / L0;
+  const S = (tr.simLen || tr.len) * 1000 * SCALE / L0;
   raw = raw.map(p => p.multiplyScalar(S));
   let curve = new T.CatmullRomCurve3(raw, true, 'centripetal');
   if (SPREAD[tr.id]) curve = spreadLine(T, curve, SPREAD[tr.id]);
@@ -1631,13 +1631,14 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
     this.rain.frustumCulled = false; this.rainB = B; this.rainT = 0;
     this.scene.add(this.rain);
     // spray thrown up by the tyres
-    const sn = 260, sp = new Float32Array(sn * 3).fill(-1000);
+    const sn = 160, sp = new Float32Array(sn * 3).fill(-1000);
     const sg = new T.BufferGeometry(); sg.setAttribute('position', new T.BufferAttribute(sp, 3));
+    sg.setAttribute('color', new T.BufferAttribute(new Float32Array(sn * 4).fill(1), 4));   // the fourth value is how solid each puff is
     const dot = this.tex(64, 64, (c, w, h) => { const gr = c.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); gr.addColorStop(0, 'rgba(255,255,255,.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = gr; c.fillRect(0, 0, w, h); });
-    this.spray = new T.Points(sg, new T.PointsMaterial({ map: dot, size: 2.2, color: 0xdde3ea, transparent: true, opacity: .32, depthWrite: false }));
+    this.spray = new T.Points(sg, new T.PointsMaterial({ map: dot, size: 1.5, color: this.night ? 0x8e97a6 : 0xc3cad3, vertexColors: true, transparent: true, opacity: .2, depthWrite: false }));
     this.spray.frustumCulled = false;
     this.sprayP = Array.from({ length: sn }, () => ({ life: 0, x: 0, y: -1000, z: 0, vx: 0, vy: 0, vz: 0 }));
-    this.sprayK = 0;
+    this.sprayK = this.sprayN = 0;
     this.scene.add(this.spray);
   }
   tickWeather(dt) {
@@ -1647,19 +1648,23 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
     this.rain.position.set(cam.position.x, cam.position.y - this.rainB * 1.25 - this.rainT + this.rainB, cam.position.z);
     // emit spray behind the rear wheels
     const P = this.sprayP, mh = c.h - (c.beta || 0), sx = Math.sin(mh), sz = Math.cos(mh), y0 = (this.carY || 0) + .3;
-    const emit = !this.paused && this.state !== 'grid' && c.v > 10 ? Math.min(6, Math.round(c.v / 14)) : 0;
+    // the same amount at any frame rate, more with speed
+    this.sprayN += !this.paused && this.state !== 'grid' && c.v > 10 ? Math.min(140, c.v * 2.2) * dt : 0;
+    const emit = Math.floor(this.sprayN); this.sprayN -= emit;
     for (let e = 0; e < emit; e++) {
-      const p = P[this.sprayK = (this.sprayK + 1) % P.length], side = e % 2 ? 1 : -1;
+      const p = P[this.sprayK = (this.sprayK + 1) % P.length], side = this.sprayK % 2 ? 1 : -1;
       p.life = .7 + Math.random() * .4;
       p.x = c.x - sx * 2.2 + sz * side * .75; p.z = c.z - sz * 2.2 - sx * side * .75; p.y = y0;
-      p.vx = sx * c.v * .55 + (Math.random() - .5) * 3; p.vz = sz * c.v * .55 + (Math.random() - .5) * 3; p.vy = 1 + Math.random() * 2.4;
+      p.vx = sx * c.v * .2 + (Math.random() - .5) * 3; p.vz = sz * c.v * .2 + (Math.random() - .5) * 3; p.vy = 1 + Math.random() * 2.4;
     }
-    const arr = this.spray.geometry.attributes.position.array;
+    const arr = this.spray.geometry.attributes.position.array, tint = this.spray.geometry.attributes.color.array, eye = cam.position;
     P.forEach((p, k) => {
       if (p.life > 0) { p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vx *= .96; p.vz *= .96; p.vy -= 3 * dt; }
       arr[k * 3] = p.x; arr[k * 3 + 1] = p.life > 0 ? p.y : -1000; arr[k * 3 + 2] = p.z;
+      // thin out with age, and vanish before reaching the camera so the road stays visible
+      tint[k * 4 + 3] = clamp(p.life / .7, 0, 1) * clamp((Math.hypot(p.x - eye.x, p.y - eye.y, p.z - eye.z) - 2.5) / 4, 0, 1);
     });
-    this.spray.geometry.attributes.position.needsUpdate = true;
+    this.spray.geometry.attributes.position.needsUpdate = this.spray.geometry.attributes.color.needsUpdate = true;
   }
 
   /* ---------------- night: the nearest floodlights really light the road ---------------- */
@@ -2578,7 +2583,9 @@ diffuseColor.rgb *= mix(vec3(.80, .84, .78), vec3(1.2, 1.15, 1.08), texture2D(uP
     r.shadowMap.autoUpdate = false;
     r.setScissorTest(true);
     r.setScissor(x, host.height - top - h, w, h); r.setViewport(x, host.height - top - h, w, h);
+    if (this.spray) this.spray.visible = false;                // it starts right in front of this camera and would hide everything
     r.render(this.scene, m);
+    if (this.spray) this.spray.visible = true;
     r.setScissorTest(false);
     r.setViewport(0, 0, host.width, host.height);
     r.shadowMap.autoUpdate = !LITE;
