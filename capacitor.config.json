@@ -1,0 +1,8 @@
+{
+  "appId": "com.dushyant91.pitwall",
+  "appName": "PITWALL",
+  "webDir": "www",
+  "backgroundColor": "#101018",
+  "plugins": { "SystemBars": { "style": "DARK" } },
+  "server": { "appStartPath": "drive.html" }
+}

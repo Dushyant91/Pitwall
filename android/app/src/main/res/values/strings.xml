@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">PITWALL</string>
+    <string name="title_activity_main">PITWALL</string>
+    <string name="package_name">com.dushyant91.pitwall</string>
+    <string name="custom_url_scheme">com.dushyant91.pitwall</string>
+</resources>

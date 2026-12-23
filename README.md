@@ -23,6 +23,21 @@ python serve.py
 - `tools/build-lite-assets.mjs` — makes the small car model and sound clips the game downloads
 - `audio/`, `models/` — third-party recordings and 3D car model, see their `CREDITS.md`
 
+## Android and iOS apps
+
+The apps are the same site wrapped with Capacitor 8. `www/` is made by a script, so edit the normal files, not `www/`.
+
+First time on any computer (needs Node 22 or later): `npm ci`
+
+After every change to the site: `npm run app:sync` (rebuilds `www/` and copies it into both phone projects)
+
+- **Android:** open the `android` folder in Android Studio, plug in a phone with USB debugging on, and press Run.
+- **iOS (Mac with Xcode 26 or later):** run `npm ci` and `npm run app:sync`, open `ios/App/App.xcodeproj`, choose your
+  team under Signing & Capabilities, and press Run.
+
+App files: `capacitor.config.json` (name and app ID), `app/` (landscape, Back button, screen-on and photo sharing),
+`tools/build-app.mjs` (makes `www/`), `android/` and `ios/` (phone projects).
+
 ## Credits
 
 - Engine, tyre and race-start recordings: Edvvc (Ed Pond), Wikimedia Commons, CC BY-SA 3.0 — `audio/CREDITS.md`

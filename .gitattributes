@@ -1,0 +1,2 @@
+# the Mac needs Unix line endings here
+android/gradlew text eol=lf
