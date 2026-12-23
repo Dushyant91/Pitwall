@@ -1,0 +1,176 @@
+/* =========================================================
+   PITWALL app: Learn and the Drive setup, one screen at a time (see pages.js).
+   Loaded after css/style.css, so these rules win. Designed for a phone held sideways,
+   about 760 x 360; pages.js shrinks or enlarges a screen to suit.
+   ========================================================= */
+.app, .app body { height: 100%; overflow: hidden !important; overscroll-behavior: none; }
+.app { --bar: 54px; scroll-behavior: auto; -webkit-tap-highlight-color: transparent; }
+.app body { font-size: 15px; line-height: 1.45; user-select: none; -webkit-user-select: none; }
+.app input { user-select: text; -webkit-user-select: text; }
+.app #nav, .app #scrollProgress, .app #cursor, .app #cursorDot, .app #loader, .app #hero, .app .marquee, .app footer, .app .ds-quick,
+.app #gFull, .app #dsAppTip, .app .dp-back, .app .ds-keys, .app .sec-num, .app .sec-kicker { display: none !important; }
+
+/* ---------- screens ---------- */
+.app main > section { display: none; position: fixed; inset: 0 0 var(--bar); padding: 0 !important; margin: 0; min-height: 0 !important; }
+.app main > section.on { display: block; }
+.app main > section > :not(.pg):not(.sec-end) { display: none; }
+.app .sec-end { position: absolute; top: 40%; left: 0; width: 1px; height: 1px; display: none; }
+.app .last > .sec-end { display: block; }
+.pg { position: absolute; inset: 0; display: none; flex-direction: column; justify-content: center; padding: 10px max(22px, calc((100vw - 1240px) / 2)); overflow: hidden; }
+.pg.on { display: flex; animation: pgIn .25s ease-out; }
+@keyframes pgIn { from { opacity: 0; } }
+.pg-box { width: 100%; }
+.app .off { display: none !important; }
+.app .reveal { opacity: 1; transform: none; transition: none; }
+
+/* headings */
+.pg .sec-head, .pg .sub-head { max-width: none; margin: 0 0 12px; }
+.pg .sec-head h2, .pg .sub-head h3, .page-drive .pg h4 { font: italic 900 24px/1.1 var(--display); text-transform: uppercase; letter-spacing: -.01em; }
+.pg .sec-head p, .pg .sub-head p { font-size: 15px; line-height: 1.4; margin-top: 5px; max-width: 700px; color: #b4b4c2; }
+
+/* ---------- the bar ---------- */
+.ab { position: fixed; left: 0; right: 0; bottom: 0; height: var(--bar); z-index: 200; display: flex; align-items: center; gap: 8px; padding: 0 14px 6px; background: #0b0b11; border-top: 1px solid rgba(255,255,255,.09); }
+.in-game .ab { display: none; }
+.ab button, .ab a { height: 44px; min-width: 44px; display: flex; align-items: center; justify-content: center; border-radius: 9px; font-size: 14px; font-weight: 700; flex: none; }
+.ab svg { width: 24px; fill: none; stroke: #fff; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.ab .sound-btn { margin: 0; border: 0; background: none; width: 44px; font-size: 18px; }
+.ab .ab-ch { flex: 1; justify-content: flex-start; gap: 14px; padding: 0 10px; min-width: 0; }
+.ab-ch b { font: 700 14px var(--display); text-transform: uppercase; white-space: nowrap; }
+.ab-ch b::after { content: '▴'; margin-left: 7px; color: var(--mute); }
+.ab-dots { display: flex; gap: 5px; }
+.ab-dots i { width: 7px; height: 7px; border-radius: 4px; background: #3a3a48; transition: width .2s; }
+.ab-dots i.on { width: 20px; background: var(--red); }
+.ab .ab-back { gap: 6px; padding: 0 16px; border: 1px solid rgba(255,255,255,.22); }
+.ab .ab-next { padding: 0 26px; background: var(--red); min-width: 124px; font-size: 16px; }
+.ab button:active { filter: brightness(.8); }
+.ab button:disabled { opacity: .3; }
+/* Drive setup: tabs, and the start button always in reach */
+.ab-tabs { flex: 1; display: flex; min-width: 0; }
+.ab .ab-tabs button { flex: 1 1 auto; min-width: 0; padding: 0 4px; font-size: 13px; color: var(--mute); border-radius: 0; box-shadow: inset 0 2px transparent; }
+.ab .ab-tabs button.on { color: #fff; box-shadow: inset 0 3px var(--red); }
+.page-drive .ab .ab-back { padding: 0; } .page-drive .ab-back span { display: none; }
+.page-drive .ab .ab-next { min-width: 84px; padding: 0 12px; background: none; border: 1px solid rgba(255,255,255,.35); font-size: 14px; }
+.ab .ab-go { padding: 0 18px; background: var(--red); font-family: var(--display); font-size: 12px; text-transform: uppercase; }
+/* chapters */
+.ab-menu { position: fixed; inset: 0 0 var(--bar); z-index: 199; display: none; place-items: center; background: rgba(5,5,9,.94); padding: 14px 22px; }
+.ab-menu.open { display: grid; }
+.ab-menu > div { width: 100%; max-width: 900px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.ab-menu button { height: min(76px, 24vh); display: flex; align-items: center; gap: 10px; padding: 0 14px; border-radius: 10px; background: #181822; font-weight: 700; font-size: 16px; text-align: left; }
+.ab-menu i { font: 700 12px var(--display); color: var(--red); }
+.ab-menu .on { background: var(--red); } .ab-menu .on i { color: #fff; }
+.ab-menu .done::after { content: '✓'; margin-left: auto; color: #3dff7a; }
+
+/* ---------- Learn ---------- */
+.pg .cards-3 { grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 0; }
+.pg .info-card { padding: 14px 16px; border-radius: 12px; }
+.pg .info-card h3 { font-size: 14px; margin: 4px 0; } .pg .info-card p { font-size: 14px; line-height: 1.4; } .pg .info-card p + p { margin-top: 5px; }
+.pg .ic-icon { position: absolute; right: 12px; bottom: 8px; font-size: 26px; line-height: 1.2; opacity: .9; } .p-basics .info-card:nth-child(2) .ic-icon { display: none; }
+
+.pg .weekend { grid-template-columns: 1fr 1.25fr; gap: 16px; }
+.pg .wk-track { gap: 6px; } .pg .wk-item { padding: 7px 14px; border-radius: 9px; min-height: 40px; } .pg .wk-title { font-size: 15px; }
+.pg .wk-detail { padding: 16px 20px; border-radius: 12px; min-height: 0 !important; height: auto !important; }
+.pg .wk-detail .big-icon { font-size: 34px; line-height: 1.2; } .pg .wk-detail h4 { font-size: 19px; margin: 4px 0; } .pg .wk-detail p { font-size: 15px; }
+
+.pg .points { height: 170px; padding: 12px; border-radius: 12px; gap: 8px; }
+.pg .pt-bar { gap: 3px; } .pg .note { font-size: 14px; margin-top: 7px; max-width: none; }
+
+.pg .flags { grid-template-columns: repeat(3, 1fr); grid-auto-rows: 1fr; gap: 10px; }
+.pg .flag-card { padding: 12px 14px 12px 112px; min-height: 100px; border-radius: 10px; position: relative; pointer-events: none; }
+.pg .flag-wrap { position: absolute; left: 14px; top: 16px; height: 64px; zoom: .72; } .pg .flag-card h4 { font-size: 13px; margin: 0; }
+.pg .flag-card p { max-height: none; margin-top: 3px; font-size: 13.5px; line-height: 1.34; color: #c4c4d0; }
+
+.pg .spec-strip { margin: 0; border-radius: 12px; } .pg .spec-strip div { padding: 26px 10px; } .pg .spec-strip b { font-size: 34px; } .pg .spec-strip small { font-size: 12px; letter-spacing: .04em; }
+
+.pg .anatomy { grid-template-columns: 1.45fr 1fr; gap: 10px 14px; align-items: stretch; }
+.pg .car-stage { padding: 14px 16px 56px; border-radius: 12px; display: grid; align-items: center; }
+.pg .aero-toggle { left: 10px; right: 10px; bottom: 8px; flex-wrap: nowrap; gap: 6px; } .pg .aero-toggle span { display: none; } .pg .aero-toggle button { padding: 0 11px; height: 40px; white-space: nowrap; }
+.pg .part-panel { padding: 14px 16px; border-radius: 12px; min-height: 0; grid-row: auto; }
+.pg .pp-content h3 { font-size: 18px; margin: 3px 0 6px; } .pg .pp-content p { font-size: 14px; line-height: 1.38; }
+.pg .pp-adv { margin-top: 8px; padding: 8px 10px; } .pg .pp-adv b { margin-bottom: 2px; font-size: 10px; } .pg .pp-nav { display: none; }
+.pg .car-stage::before { content: 'Tap a dot to see the part'; position: absolute; top: 12px; left: 16px; font-size: 14px; color: #b4b4c2; }
+.pg .pp-empty { padding-top: 20px; } .pg .part-chips { display: none; }
+
+.pg .pu { grid-template-columns: 1.25fr 1fr; gap: 14px; }
+.pg .pu-diagram { padding: 8px; border-radius: 12px; display: grid; align-items: center; }
+.pg .pu-controls { padding: 12px 14px; border-radius: 12px; gap: 7px; }
+.pg .pu-controls { display: grid; grid-template-columns: 1fr 1fr; align-content: center; } .pg .pu-controls > :not(.hold-btn) { grid-column: 1 / -1; }
+.pg .pu-mode { font-size: 15px; padding: 2px; } .pg .hold-btn { padding: 0; height: 50px; font-size: 11px; letter-spacing: .02em; } .pg .battery { height: 26px; margin: 0 8px 0 0; } .pg .battery::after { top: 5px; }
+.p-pu .sub-head p { display: none; } .pg .pu-controls .small { font-size: 13px; line-height: 1.33; margin: 0; }
+
+.pg .tyre-lab { grid-template-columns: 1fr 2.2fr; gap: 28px; }
+.pg .tyre-wrap { gap: 10px; min-width: 0; } .pg .tyre-temp { width: 100%; gap: 7px; font-size: 11px; } .pg .tyre-temp > * { min-width: 0; } .pg .tyre-temp > :nth-child(2) { flex: 1; width: auto; } .pg .tyre-temp b { width: 46px; flex: none; } .pg .tyre { width: 156px; } .pg .tyre-text { font-size: 7px; } .pg .tyre-wall { border-width: 4px; }
+.pg .tyre-pick { margin-bottom: 8px; flex-wrap: nowrap; gap: 7px; } .pg .tyre-info #tyreName { margin: 0; font-size: 21px; line-height: 1.2; } .p-tyres .sec-head { margin-bottom: 6px; } .p-tyres .sec-head p { display: none; }
+.pg .tyre-info p { font-size: 14px; margin: 3px 0 8px; min-height: 0; } .pg .tyre-info .small { font-size: 13px; margin: 6px 0 0; } .pg .tyre-bars label { margin-bottom: 5px; }
+
+.pg .teams-grid { grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.pg .team-card { padding: 9px 12px 9px 15px; min-height: 0; border-radius: 10px; opacity: 1; transform: none; }
+.pg .tc-name { font-size: 14px; line-height: 1.2; white-space: nowrap; } .pg .tc-pu { font-size: 10px; letter-spacing: .02em; } .pg .tc-drivers { margin-top: 3px; gap: 0; } .pg .tc-drivers div { font-size: 12.5px; line-height: 1.35; white-space: nowrap; }
+.pg .team-card svg, .pg .tc-pu, .pg .tc-titles { display: none; }
+
+.app .modal { padding: 8px; } .app .modal-card { max-height: none; overflow: hidden; width: min(740px, 96vw); max-width: none; border-radius: 14px; }
+.app .modal .mc-close { width: 44px; height: 44px; }
+.app #teamModal .mc-hero { padding: 14px 20px; min-height: 84px; } .app .mc-hero h3 { font-size: 24px; } .app .mc-hero .mc-car { width: 260px; position: absolute; right: 70px; top: 6px; margin: 0; }
+.app .mc-body { padding: 10px 20px 14px; font-size: 14px; } .app .mc-stats { grid-template-columns: 1.3fr 1fr .8fr 1fr 1fr; gap: 6px; margin-bottom: 8px; } .app .mc-stats > div { padding: 7px 10px; } .app .mc-stats b { font-size: 14px; line-height: 1.25; display: block; } .app .mc-stats small { font-size: 11px; letter-spacing: .02em; }
+.app .mc-drivers { margin-top: 8px; gap: 8px; display: grid; grid-template-columns: 1fr 1fr; } .app .mc-driver { padding: 8px 12px; }
+
+.pg .compare { padding: 10px 16px; border-radius: 12px; } .p-compare .sub-head { display: none; }
+.pg .cmp-pick { margin-bottom: 6px; } .pg .cmp-pick select { height: 42px; padding: 0 12px; font-size: 14px; }
+.pg .cmp-cars { margin: 0 0 4px; } .pg .cmp-car { height: 46px; } .pg .cmp-car { width: auto; margin: 0 auto; } .pg .cmp-team b { display: none; } .pg .cmp-team small { display: none; }
+.pg .cmp-row { padding: 3px 0; font-size: 13px; line-height: 1.3; }
+
+.pg .track-list { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; max-height: none; overflow: visible; padding: 0; margin: 0; }
+.pg .tl-btn { min-width: 0; padding: 5px 8px; gap: 6px; height: 47px; border-radius: 8px; width: auto; } .pg .tl-btn .rn { display: none; } .pg .tl-btn small { display: none; } .pg .tl-btn b { font-size: 12.5px; line-height: 1.15; display: block; white-space: normal; }
+.p-tracks .sec-head p { display: none; }
+.pg .track-view { display: grid; grid-template-columns: 1fr 1.35fr; grid-template-rows: auto auto auto auto 1fr; gap: 6px 20px; padding: 14px 18px; border-radius: 12px; }
+.pg .track-view > * { grid-column: 2; margin: 0; } .pg .tv-map { grid-column: 1; grid-row: 1 / 6; padding: 0; min-height: 0; } .pg .tv-map svg { max-height: 262px; width: 100%; }
+.pg .tv-head { display: flex; align-items: center; gap: 10px; } .pg .tv-head > div:first-child { flex: 1; min-width: 0; } .pg .tv-head h3 { font-size: 19px; line-height: 1.15; } .pg .tv-head p { font-size: 13px; } .pg .tv-round { display: none; } .pg .tv-flag { float: left; font-size: 16px; line-height: 1; margin: 6px 10px 0 0; } .pg .tv-flag .cc { font-size: 13px; padding: 3px 7px; }
+.tv-step { display: flex; gap: 6px; } .tv-step button { width: 46px; height: 44px; border-radius: 8px; border: 1px solid rgba(255,255,255,.25); font-size: 24px; line-height: 1; }
+.pg .tv-stats { grid-template-columns: repeat(3, 1fr); gap: 5px; } .pg .tv-stats div { padding: 5px 10px; } .pg .tv-stats b { font-size: 14px; }
+.pg .tv-fact { font-size: 14px; line-height: 1.35; } .pg .tv-rec { font-size: 13px; } .pg .tv-drive { justify-self: start; align-self: end; height: 42px; padding: 0 20px; font-size: 13px; }
+
+.p-tips .cards-3 { margin-top: 4px; }
+.pg .strat { grid-template-columns: 1fr 1.25fr; gap: 14px; }
+.pg .strat-controls { padding: 10px 14px; border-radius: 12px; display: flex; flex-direction: column; gap: 5px; } .pg .sc-row { margin: 0; gap: 3px; } .pg .sc-row label { font-size: 12.5px; margin: 0; } .pg .seg button { padding: 0 6px; height: 36px; }
+.pg #runStrat { height: 42px; padding: 0; justify-content: center; margin: 2px 0 0; } .pg .strat-result { min-height: 0; margin: 0; font-size: 13px; line-height: 1.3; } .pg .strat-result .big { font-size: 15px; }
+.pg .strat-chart { min-height: 0; padding: 10px; border-radius: 12px; display: flex; flex-direction: column; } .pg #stratCanvas { height: 215px; } .pg .strat-legend { font-size: 11px; gap: 4px 10px; margin-top: 5px; }
+
+.pg .sec-head p { text-wrap: wrap; } .p-react .sec-head p { max-width: none; font-size: 14px; }
+.pg .react { padding: 12px; border-radius: 12px; min-height: 0; } .pg .gantry.big { padding: 8px 14px; gap: 10px; } .pg .gantry.big .light-col { gap: 5px; padding: 5px; } .pg .gantry.big .light-col i { width: 32px; height: 32px; }
+.pg .gantry.big { width: max-content; margin: 0 auto; } .pg .react-msg { font-size: 19px; line-height: 1.2; margin: 9px 0 5px; min-height: 46px; } .pg .react-msg small { margin-top: 3px; } .pg .react-scores { margin: 0; }
+
+.pg .timeline { overflow: hidden; padding: 0; margin: 0; cursor: auto; } .pg .tl-track { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; width: auto; min-width: 0; padding: 0; } .pg .tl-track::before { display: none; }
+.pg .tl-item { width: auto; min-width: 0; opacity: 1; transform: none; padding: 0; margin: 0; } .pg .tl-item::before, .pg .tl-item::after { display: none; } .pg .tl-item .yr { position: static; display: block; font-size: 26px; line-height: 1.2; margin: 0 0 6px; } .pg .tl-card { padding: 12px 14px; border-radius: 10px; min-height: 130px; margin: 0; } .pg .tl-card h4 { font-size: 14px; } .pg .tl-card p { font-size: 14px; line-height: 1.38; }
+
+.pg .legends { grid-template-columns: repeat(4, 1fr); gap: 8px; } .pg .legend { padding: 9px 12px; border-radius: 10px; } .pg .legend .lt { font-size: 42px; } .pg .legend b { font-size: 14px; } .pg .legend small { font-size: 12px; line-height: 1.3; display: block; } .pg .legend .crowns { font-size: 11px; }
+
+.pair { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 10px; } .pair .sec-head { margin: 0; } .pair .sec-head p { display: none; }
+.pg .gl-search { margin: 0; max-width: none; width: 330px; } .pg .gl-search input { height: 44px; padding: 0 16px; font-size: 16px; }
+.pg .glossary { grid-template-columns: repeat(3, 1fr); gap: 9px; } .pg .gl-item { padding: 11px 14px; border-radius: 10px; min-height: 104px; } .pg .gl-item h4 { font-size: 13.5px; margin: 0 0 3px; } .pg .gl-item p { font-size: 13.5px; line-height: 1.35; }
+
+.p-quiz .sec-head { display: none; } .pg .quiz { max-width: 760px; margin: 0 auto; padding: 14px 20px; border-radius: 12px; }
+.pg .qz-q { font-size: 18px; margin: 10px 0; line-height: 1.25; min-height: 0; } .pg .qz-a { gap: 7px; display: grid; grid-template-columns: 1fr 1fr; } .pg .qz-a button { padding: 6px 14px; min-height: 48px; font-size: 14.5px; line-height: 1.25; } .pg .qz-end { padding: 0; } .pg .qz-end .score { font-size: 46px; line-height: 1.1; }
+
+.pg .drive-launch { grid-template-columns: 1fr 1.2fr; margin: 0; border-radius: 12px; } .pg .dl-media { min-height: 0; } .pg .dl-text { padding: 14px 20px; } .pg .dl-text h3 { font-size: 19px; margin: 2px 0 6px; } .pg .dl-text ul { margin: 0 0 10px; gap: 3px; font-size: 13.5px; } .pg .dl-text .btn { height: 42px; padding: 0 20px; } .p-drive .sec-head p { display: none; }
+
+/* labels that the website sets too small for a shrunken screen */
+.pg .strat > *, .pg .pu > *, .pg .anatomy > *, .pg .tyre-lab > *, .pg .track-view > * { min-width: 0; }
+.pg #stratCanvas { width: 100%; min-width: 0; min-height: 215px; }
+.app .toast { top: 12px; bottom: auto; left: 50%; right: auto; width: max-content; max-width: 80vw; translate: -50% 0; pointer-events: none; } .pg .strat-legend { font-size: 12.5px; } .pg .strat-legend i.pitm { display: inline-block; }
+.pg .pu-box text { font-size: 18px; } .pg .pu-box text.sm { font-size: 16px; } .pg .pu-box:first-of-type .sm { display: none; } .pg .pu-diagram .lbl { font-size: 17px; }
+.pg .tyre-pick button { padding: 0 11px; height: 42px; font-size: 13px; white-space: nowrap; } .pg .tyre-bars label { font-size: 12px; letter-spacing: .04em; }
+.pg .tv-lap span, .pg .tv-stats small, .pg .tv-rec small, .pg .react-scores, .pg .dl-text small, .pg .qz-lvl { font-size: 12px; letter-spacing: .06em; }
+.pg .aero-toggle button, .pg .hold-btn { font-size: 13px; } .pg .hold-btn { font-family: var(--body); } .pg .cmp-row .cl { font-size: 12px; } .pg .pp-tag { letter-spacing: .1em; }
+
+/* ---------- Drive setup ---------- */
+.page-drive .pg h4 { font-size: 19px; margin: 0 0 9px; color: #fff; } .page-drive .pg h4 small { font: 400 13px var(--body); text-transform: none; font-style: normal; letter-spacing: 0; color: #b4b4c2; margin-left: 10px; }
+.pg .ds-tracks { grid-template-columns: repeat(8, 1fr); gap: 6px; max-height: none; overflow: visible; padding: 0; } .pg .ds-track { padding: 5px 3px; border-radius: 9px; min-width: 0; } .pg .ds-track svg { height: 46px; width: 100%; } .pg .ds-track span { max-width: 100%; font-size: 11.5px; line-height: 1.15; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pg .ds-cars { grid-template-columns: repeat(4, 1fr); gap: 8px; max-height: none; overflow: visible; margin: 0; padding: 0; } .pg .ds-car { padding: 7px 10px; min-height: 66px; min-width: 0; } .pg .ds-car span { font-size: 13px; }
+.pg .ds-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 22px; margin: 0; } .pg .ds-opts small { font-size: 11px; letter-spacing: .08em; margin-bottom: 4px; display: block; } .pg .ds-seg button { height: 42px; padding: 0 5px; font-size: 13.5px; white-space: nowrap; } .p-race .ds-seg:has(> :nth-child(5)) { gap: 4px; } .p-race .ds-seg:has(> :nth-child(5)) button { padding: 0 2px; font-size: 12.5px; flex: 1 1 auto; }
+.pg .ds-mode-note { font-size: 13px; line-height: 1.38; margin: 10px 0 0; }
+.app .ds-phone { display: block; }
+.pg .ds-preview { position: relative; top: 0; display: grid; grid-template-columns: 190px 1fr 1fr; gap: 6px 22px; align-items: center; padding: 14px 20px; border-radius: 12px; }
+.pg .ds-preview > * { margin: 0; } .pg .dsp-track { grid-column: 1; grid-row: 1 / 4; width: auto; height: auto; position: static; } .pg .dsp-track svg { width: 100%; height: 170px; }
+.pg .dsp-info { grid-column: 2; grid-row: 1 / 4; text-align: left; } .pg .dsp-info h3 { font-size: 20px; line-height: 1.15; } .pg .dsp-info p { font-size: 13.5px; } .pg .dsp-medals { justify-content: flex-start; }
+.pg .dsp-car { grid-column: 3; grid-row: 1; width: 100%; height: auto; max-height: 76px; position: static; transform: none; } .pg .ds-start { grid-column: 3; grid-row: 2; width: 100%; height: 48px; padding: 0; justify-content: center; } .pg .ds-demo { grid-column: 3; grid-row: 3; width: 100%; height: 44px; padding: 0; justify-content: center; font-size: 12.5px; }
+.pg .ds-touch { display: grid; grid-column: 1 / -1; grid-row: 4; grid-template-columns: 1fr 1fr; gap: 2px 20px; font-size: 12.5px; border-top: 1px solid var(--line); padding-top: 8px; line-height: 1.35; } .pg .ds-touch span { font-size: 12.5px; } .pg .ds-touch span:last-child { display: none; }
+.pg .dc-grid { grid-template-columns: repeat(3, 1fr); gap: 10px; max-height: none; overflow: visible; } .pg .dc-card { padding: 14px 16px; } .pg .dc-card p { font-size: 14px; } .pg .dc-btns .btn { height: 44px; padding: 0 20px; } .pg .dc-btns a { min-height: 44px; display: inline-flex; align-items: center; }

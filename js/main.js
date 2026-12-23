@@ -832,7 +832,8 @@ setTimeout(() => { if (!$('.tl-btn.active')) selectTrack(0); }, 400);
   function size() {
     const d = Math.min(2, devicePixelRatio || 1), r = cv.getBoundingClientRect();
     if (!r.width) return;
-    cv.width = r.width * d; cv.height = r.height * d; ctx.setTransform(d, 0, 0, d, 0, 0);
+    cv.width = r.width * d; cv.height = r.height * d;
+    const k = cv.width / cv.clientWidth; ctx.setTransform(k, 0, 0, k, 0, 0);     // the app shows this page zoomed
     if (!best) best = findBest();
     draw(1);
   }

@@ -1,7 +1,8 @@
 /* Makes www/, the copy of the site that goes inside the Android and iOS apps:
      - only the files the app uses (not the full-size car model and recordings)
      - three.js and the fonts from node_modules in place of the internet copies, so the app works offline
-     - app/native.js and app/native.css added to each page
+     - app/native.js (phone features) and app/pages.* (one screen at a time, no scrolling) added to each page
+     - app/home.html, the app's main screen
    Run from the project folder:  npm run app:build   (or npm run app:sync to update the phone projects too) */
 import fs from 'fs';
 import path from 'path';
@@ -43,17 +44,26 @@ write('vendor/fonts/fonts.css', css);
 /* ---------- pages ---------- */
 copy('node_modules/@capacitor/core/dist/capacitor.js', 'vendor/capacitor.js');
 copy('app/native.js', 'js/native.js');
-copy('app/native.css', 'css/native.css');
+copy('app/pages.js', 'js/pages.js');
+copy('app/pages.css', 'css/pages.css');
+copy('app/home.js', 'js/home.js');
+copy('app/home.css', 'css/home.css');
 for (const page of ['index.html', 'drive.html']) {
   let h = read(page);
   h = swap(h, /<noscript><link href="https:\/\/fonts\.googleapis[^\n]*\n/, '', page);
   h = swap(h, /<link rel="preconnect"[^\n]*\n/g, '', page);
   h = swap(h, /<link href="https:\/\/fonts\.googleapis[^>]*>/, '<link rel="stylesheet" href="vendor/fonts/fonts.css">', page);
-  h = swap(h, '</head>', '<link rel="stylesheet" href="css/native.css">\n</head>', page);
+  h = swap(h, '</head>', '<link rel="stylesheet" href="css/pages.css">\n</head>', page);
   h = h.replace(/<link rel="manifest"[^\n]*\n/, '').replaceAll(CDN, LOCAL);
   h = swap(h, '<script src="js/data.js', '<script src="vendor/capacitor.js"></script>\n<script src="js/native.js"></script>\n<script src="js/data.js', page);
+  h = swap(h, '<html lang="en">', '<html lang="en" class="app">', page);
+  h = swap(h, '</body>', '<script src="js/pages.js"></script>\n</body>', page);
   write(page, h);
 }
+// the main screen shows the site's own disclaimer and credits
+const credits = read('index.html').match(/<div class="ft-inner">[\s\S]*?<\/footer>/)[0].match(/<p(>| class="ft-credits")[\s\S]*?<\/p>/g);
+if (credits.length !== 3) throw new Error('index.html: expected the disclaimer and two credits in the footer');
+write('home.html', swap(read('app/home.html'), '<!--CREDITS-->', credits.join('\n    '), 'app/home.html'));
 
 /* ---------- nothing may be loaded from the internet ---------- */
 let size = 0;

@@ -1,2 +1,0 @@
-/* Phone app only: the app is always full screen, and is already on the Home Screen */
-.native #gFull, .native #dsAppTip { display: none !important; }

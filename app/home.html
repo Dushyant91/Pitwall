@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PITWALL — Formula 1</title>
+<meta name="theme-color" content="#07070b">
+<link rel="stylesheet" href="vendor/fonts/fonts.css">
+<link rel="stylesheet" href="css/home.css">
+</head>
+<body>
+
+<div class="glow"></div>
+<canvas id="car" aria-hidden="true"></canvas>
+
+<header>
+  <div class="logo">PIT<span>WALL</span></div>
+  <h1><span>FORMULA</span> <b>1</b></h1>
+</header>
+
+<nav aria-label="Main menu">
+  <div class="lights" id="lights" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+  <a class="go learn" id="goLearn" href="index.html#basics">
+    <span><b>Learn</b><small id="learnNote">Formula 1, one step at a time</small></span><em aria-hidden="true">›</em>
+  </a>
+  <a class="go drive" href="drive.html">
+    <span><b>Drive</b><small>24 circuits in 3D</small></span><em aria-hidden="true">›</em>
+  </a>
+</nav>
+
+<button class="about" id="about">About &amp; credits</button>
+<div class="sheet" id="sheet" hidden>
+  <div class="sheet-card" role="dialog" aria-label="About and credits">
+    <button id="sheetClose" aria-label="Close">✕</button>
+    <!--CREDITS-->
+  </div>
+</div>
+
+<script src="vendor/capacitor.js"></script>
+<script src="js/native.js"></script>
+<script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js"}}</script>
+<script type="module" src="js/home.js"></script>
+</body>
+</html>

@@ -36,7 +36,8 @@ After every change to the site: `npm run app:sync` (rebuilds `www/` and copies i
 - **iOS (Mac with Xcode 26 or later):** run `npm ci` and `npm run app:sync`, open `ios/App/App.xcodeproj`, choose your
   team under Signing & Capabilities, and press Run.
 
-App files: `capacitor.config.json` (name and app ID), `app/` (landscape, Back button, screen-on and photo sharing),
+App files: `capacitor.config.json` (name and app ID), `app/` (main screen `home.*`, the no-scroll
+Learn and Drive screens `pages.*`, and Back button, screen-on and photo sharing in `native.js`),
 `tools/build-app.mjs` (makes `www/`), `android/` and `ios/` (phone projects).
 
 ## Credits
