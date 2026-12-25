@@ -220,7 +220,7 @@ const ENV = {
     line: { style: 'mixed', h: [14, 34], gap: .25, sides: 'N' },
     parks: 420, fill: [{ style: 'mixed', zone: { side: 'N', d: [-60, 420], lat: 900 }, n: 300, h: [14, 50] }, { style: 'mixed', zone: { inner: true }, n: 260, h: [12, 36] }, { style: 'mixed', zone: { ring: [20, 240] }, n: 160, h: [12, 34] }],
     sky_line: { style: 'glass', zone: { side: 'NE', d: [260, 600], lat: 500 }, n: 60, h: [60, 190] },
-    landmarks: [['oldCity', { from: 3, to: 6 }], ['flameTowers', { side: 'NW', d: 220 }]],
+    landmarks: [['oldCity', { from: .388, to: .655 }], ['flameTowers', { side: 'NW', d: 220 }]],   // the wall runs along the castle section: from and to are shares of the lap
   },
   /* 18 Singapore — Marina Bay: skyline, Marina Bay Sands, the Flyer, Gardens by the Bay, tropical planting */
   sgp: { sky: 'humidNight', ground: 'urban', fence: true,
@@ -1765,7 +1765,7 @@ vEmissiveMapUv = bUv;
     },
     /* Baku: Old City walls along the castle section, the Maiden Tower, and the old town inside */
     oldCity(o) {
-      const a = anchorIdx(o.from), b = anchorIdx(o.to), len = wrap(b - a), wallPts = [];
+      const a = Math.round(o.from * N), b = Math.round(o.to * N), len = wrap(b - a), wallPts = [];
       const sgIn = -outSign(wrap(a + len / 2 | 0));
       for (let d = 0; d <= len; d += 2) { const i = wrap(a + d); const off = sgIn * (G.wallOffA[i] + 5), x = px[i] + nx[i] * off, z = pz[i] + nz[i] * off; if (distTrack(x, z, 40) > halfW + 6.5) wallPts.push([x, z, Math.atan2(G.tx[i], G.tz[i])]); }
       if (wallPts.length < 4) return;
@@ -1785,7 +1785,8 @@ vEmissiveMapUv = bUv;
       for (let k = 0; k < 260 && list.length < 120; k++) {
         const x = inX + rnd(-110, 110), z = inZ + rnd(-110, 110), w = rnd(9, 16), d = rnd(9, 16);
         if (distTrack(x, z, 60) < G.wallOffA[ci] + 12 + Math.max(w, d) * .6 || reserved(x, z, Math.max(w, d) * .55) || isWater(x, z, 6)) continue;
-        reserve(x, z, Math.max(w, d) * .55); list.push([x, z, w, d, rnd(6, 12), mid[2] + rnd(-.1, .1), 0]);
+        const y = hAt(x, z);   // the old town climbs a hill
+        reserve(x, z, Math.max(w, d) * .55); list.push([x, z, w, d, rnd(6, 12), mid[2] + rnd(-.1, .1), y - (y > 0 ? 2 : 0)]);
       }
       blocks(list, 'stone', false);
       // the Maiden Tower near the sea end of the old town

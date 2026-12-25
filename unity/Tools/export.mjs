@@ -98,8 +98,8 @@ const server = http.createServer((q, r) => {
   }
   if (f === '/js/world.js') {
     s = body.toString();
-    // Baku: the walls of the Old City belong to the castle section, from turn 8 to turn 15 (counted from the outline's points they ran round nearly the whole lap and hid the pits)
-    must("const a = anchorIdx(o.from), b = anchorIdx(o.to), len = wrap(b - a), wallPts = [];", "const a = Math.round(.388 * N), b = Math.round(.655 * N), len = wrap(b - a), wallPts = [];");
+    // Baku: the site now keeps the walls of the Old City to the castle section by itself. This swap only helps a www/ built before that fix (there they hid the pits); on a newer one it finds nothing to do
+    s = s.replace("const a = anchorIdx(o.from), b = anchorIdx(o.to), len = wrap(b - a), wallPts = [];", "const a = Math.round(.388 * N), b = Math.round(.655 * N), len = wrap(b - a), wallPts = [];");
     must("emissiveIntensity: night ? (dusk ? .45 : .75) : 0, ...extra }); };", "emissiveIntensity: night ? (dusk ? .45 : .75) : 0, ...extra }); };\n  const litMat0 = litMat, pwName = st => Object.keys(STYLES).find(k => STYLES[k] === st);");
     must("const litMat = (st, extra = {}) => {", "const litMat = (st, extra = {}) => Object.assign(litRaw(st, extra), { pw: 'facade:' + Object.keys(STYLES).find(k => STYLES[k] === st), pwUv: [st.cols / 8, st.rows / 8] });\n  const litRaw = (st, extra = {}) => {");
     must("\n  const litMat0 = litMat, pwName = st => Object.keys(STYLES).find(k => STYLES[k] === st);", "");
