@@ -57,7 +57,8 @@ namespace Pitwall
             }
             else if (q[0] == "touch")
             {
-                Keep(); screen = InputSystem.AddDevice<Touchscreen>(); yield return new WaitForSecondsRealtime(2);
+                Keep(); Store.Opt.steer = 0;      // a phone lying on its side would steer into the wall
+                screen = InputSystem.AddDevice<Touchscreen>(); yield return new WaitForSecondsRealtime(2);
                 yield return Tap("Drive"); yield return Shot("t1-setup"); yield return Tap("Race"); yield return Tap("Solo"); yield return Tap("Rookie"); yield return Shot("t2-race"); Debug.Log($"PW touch opts rivals {Store.Opt.rivals} mode {Store.Opt.mode}");
                 yield return Tap("LIGHTS OUT"); while (A.race is not { ready: true } || A.race.hud == null) yield return null; while (A.race.sim.phase == Phase.Grid) yield return null;
                 Down(1, "GAS"); yield return new WaitForSecondsRealtime(4); Say("gas 4 s"); float h = A.race.sim.car.h; var arrows = new Vector2(.066f, .13f); Send(2, UnityEngine.InputSystem.TouchPhase.Began, new Vector2(arrows.x * Screen.width, arrows.y * Screen.height)); yield return new WaitForSecondsRealtime(.4f); Say("left .4 s, heading change " + (A.race.sim.car.h - h)); yield return Shot("t3-left", 0); Up(2); Up(1);

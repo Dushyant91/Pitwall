@@ -101,7 +101,7 @@ These checks work out whole races without drawing them, all 24 circuits in a few
 * `holds:5 -log phone.log`: every long press of a real drive (from the `PW press` notes in a phone's log; the number is the circuit) pressed again at the same place and speed, then the same presses at 100 to 290 km/h.
 * `brakes:5`: braking and steering together on a straight, in every order, with the grip and the angle every 0.2 s.
 * `novices:0:23:2`: a clumsy beginner on the arrow buttons; with `-tap 1` an average player. Easy should stay free of crashes. `-only Rookie-wet -rivals 9 -tyre I` picks the race, and `-help 0` takes
-  the steering help of Rookie away. `-feel .5/9/.38/1/9/1` tries another feel of arrows and brake (this one is the feel before it was sharpened; Hold, Rate, Soft, Bite in `Aid`, Press in `Vehicle`, BiteWet). The last line sums up the seconds off the road, so two versions can be compared.
+  the steering help of Rookie away. `-feel .5/9/.38/1/9/1` tries another feel of arrows and brake (this one is the feel before it was sharpened; Hold, Rate, Soft, Bite in `Aid`, Press in `Vehicle`, BiteWet). `-sure 1.45/1.8/.35/.6/.9/.7/.2/1` does the same for Corner, CornerWet, Mix, Help, Lift, Trust, Yield and Edge, and `-wheels 6.5` for how fast the front wheels turn. The last line sums up the seconds off the road, so two versions can be compared.
 
 `bash Tools/bench/bench.sh` tests the car alone in seconds, without Unity: acceleration, braking, cornering, the arrow buttons, slides, wild pedals, and lap times against the real records.
 

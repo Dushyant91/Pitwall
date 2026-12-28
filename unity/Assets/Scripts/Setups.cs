@@ -23,12 +23,14 @@ namespace Pitwall
         }
         /// <summary>Rookie: how much of Easy's help with the steering the arrow buttons get (0 to 1). With only full left and full right nobody keeps a car like this straight at 300 km/h.</summary>
         internal static float Help = .6f;
-        /// <summary>How sharp the arrows and the brake feel in Rookie: how much of the first turn is held back at speed (Hold), how fast the hands turn (Rate), how much the help softens them at speed (Soft, in Easy too), and the extra grip of braking tyres in Easy and Rookie, on a dry (Bite) and on a wet road (BiteWet). Sharper than this, a beginner leaves the road more often again. Pro keeps slower hands: with nobody helping, quick ones cost it the road.</summary>
-        internal static float Hold = .1f, Rate = 20, Soft = .1f, Bite = 1.6f, BiteWet = 2.2f;
+        /// <summary>How sharp the arrows and the brake feel in Rookie: how much of the first turn is held back at speed (Hold), how fast the hands turn (Rate), how much the help softens them at speed (Soft, in Easy too), and the extra grip of braking tyres in Easy and Rookie, on a dry (Bite) and on a wet road (BiteWet). The brake is at its strongest: more Bite hardly shortens the stop. With more Corner than this, a beginner leaves the road more often again.</summary>
+        internal static float Hold = 0, Rate = 40, Soft = 0, Bite = 2.8f, BiteWet = 3.8f;
+        /// <summary>how fast the wheel follows the tilted phone, the slider or a stick, full turns a second</summary>
+        internal static float Follow = 30;
         /// <summary>Easy and Rookie: extra grip in corners on a dry (Corner) and a wet road (CornerWet); how much braking takes away from steering and the other way round (Mix, 1 as in a real tyre: thumbs hold the brake and an arrow together, and then neither did much); how far the gas waits while the tyres have all they can take in a corner (Lift); and how much of the extra grip the coloured line counts on (Trust).</summary>
-        internal static float Corner = 1.45f, CornerWet = 1.8f, Mix = .35f, Lift = .9f, Trust = .7f;
+        internal static float Corner = 1.7f, CornerWet = 2.1f, Mix = .25f, Lift = .9f, Trust = .7f;
         /// <summary>Rookie: how much of the steering help is left against an arrow that is held down (1: all of it, which turned the car straight again after half a second), and of the pull of the road's edge while on the gas (Edge; on the brakes it is Yield as well)</summary>
-        internal static float Yield = .2f, Edge = 1;
+        internal static float Yield = .1f, Edge = 1;
         /// <summary>Rookie: how much of a knock from another car turns yours (1: all of it, as in Pro)</summary>
         internal static float Knock = .25f;
         /// <summary>Rookie: how much harder the car straightens itself once it is well sideways (0: as in a small slide). The tyres have extra grip there, which held it sideways with the right arrow already down.</summary>
@@ -38,7 +40,7 @@ namespace Pitwall
         /// <summary>Pro on the arrow buttons: how much of the steering help it gets (ProHelp), what is left of that against an arrow held down (ProYield), how far the gas waits in a corner while the arrow is only tapped (ProLift), and whether the hands are as quick as in Rookie (ProQuick). Grip, brakes and drifts stay real: the help ends as soon as the tail is out.</summary>
         internal static float ProHelp = .8f, ProYield = .2f, ProLift = .9f; internal static bool ProQuick = true;
         /// <summary>An arrow button only says left (press 1), right (-1) or nothing (0), so the hands on the wheel do the rest. They turn it at once as far as a short tap should go and further while the arrow is held.
-        /// A slow car gets full steering at once. At 250 km/h and more it is seven tenths when the car helps, because it straightens itself after a tap. Without help it is a third, or what the corner ahead needs (need, 0 to 1).</summary>
+        /// A slow car gets full steering at once. When the car helps, so does a fast one, because it straightens itself after a tap (Hold keeps some of it back). Without help it is a third at 250 km/h and more, or what the corner ahead needs (need, 0 to 1).</summary>
         public static float Hands(float hand, float press, bool helped, float need, float v, float dt)
         {
             if (press == 0) return hand > 0 ? Math.Max(0, hand - 10 * dt) : Math.Min(0, hand + 10 * dt);

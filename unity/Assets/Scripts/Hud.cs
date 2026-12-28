@@ -71,7 +71,7 @@ namespace Pitwall
             bool H(string k) => fingers.ContainsValue(k); foreach (var (k, e) in pads) e.EnableInClassList("on", H(k)); if (!H("slide")) slideAt = 0; if (knob != null) knob.style.left = 85 + slideAt * 78;
             c.boost = H("boost"); c.thr = H("up") || c.boost ? 1 : 0; c.brk = H("down") ? 1 : 0; c.digital = c.buttons = true;
             if (H("left") || H("right")) { c.steer = (H("left") && H("right") ? turn : H("left") ? "left" : "right") == "left" ? 1 : -1; } else if (slider && H("slide")) { c.steer = -Sign(slideAt) * Pow(Abs(slideAt), 1.25f); c.digital = false; }
-            else if (tilt && Tilt() is { } a) { float q = Abs(a) - 2; c.steer = q <= 0 ? 0 : -Sign(a) * Pow(Min(1, q / 16), 1.1f); c.digital = false; }
+            else if (tilt && Tilt() is { } a) { float q = Abs(a) - 1; c.steer = q <= 0 ? 0 : -Sign(a) * Pow(Min(1, q / 10), 1.1f); c.digital = false; }      // nothing within 1 degree, everything at 11
             var g = Gamepad.current;
             if (g != null)
             {

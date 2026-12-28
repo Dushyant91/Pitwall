@@ -39,7 +39,7 @@ namespace Pitwall
         // ---------- set for the race ----------
         public float modeGrip = 1, clZ, cdZ, clX, cdX, balance = .445f, air = 1;       // wings shut for corners (Z) or open on straights (X)
         public float tc = 1.25f, abs = 0, esc = 0, align = .8f, selfSteer = .35f, trail = .6f, calm = .08f, bite = 1, corner = 1, mix = 1, rescue = 0;            // driver aids
-        internal static float Press = 25; public bool buttons;                                                           // steering, gas and brake are on/off buttons: the driver's hands and feet do the fine work that a stick and triggers would allow
+        internal static float Press = 60, Turn = 10; public bool buttons;                                                           // steering, gas and brake are on/off buttons: the driver's hands and feet do the fine work that a stick and triggers would allow
         public float wingLoss, wingBias, tow, dirty;                                   // front wing damage 0..1 and which side, slipstream
         // ---------- where it is ----------
         public float x, z, h, u, w, r;                                                 // position, heading; speed forward, speed left, turning rate
@@ -130,7 +130,7 @@ namespace Pitwall
             float bias = wingBias * wingLoss * .18f, slow = Clamp01((au - 2) / 5), geo = Sgn(steer) * want * TanF + bias * TanF;
             float hold = Math.Clamp(WB * steer * turnMax / Max(9, v * v) - Sgn(steer) * Unshape(s * .9f) * TanR * .8f, -.4f, .4f), pull = Lerp(selfSteer, buttons ? 1 : align, (tail - .05f) / .07f), self = Lerp(1, pull, (au - 12) / 15);
             float d = p.reverse || u < .5f ? steer * .38f : Lerp(steer * .38f, geo + hold + (bf - hold) * self, slow); d += Math.Clamp(steer * turnMax / Max(9, v) - r, -1.5f, 1.5f) * (buttons ? Max(calm, .14f) : calm) * Clamp01((au - 8) / 12);   // hands that calm the nose when it swings faster than asked
-            d = Math.Clamp(d, -Lock, Lock); delta = Approach(delta, d, dt * 6.5f); maxSteer = Max(.12f, Abs(geo + hold));
+            d = Math.Clamp(d, -Lock, Lock); delta = Approach(delta, d, dt * Turn); maxSteer = Max(.12f, Abs(geo + hold));
             float cs = Cos(delta), sn = Sin(delta);
 
             // ---------- tyres
@@ -217,7 +217,7 @@ namespace Pitwall
                 float fz = W[0].fz + W[1].fz, rz = W[2].fz + W[3].fz, turn = Min(1, Max(Abs(ay) / Max(8, turnMax), buttons && abs < .5f ? Abs(steer) * .85f : 0)), ease = Sqrt(1 - turn * turn * mix * mix * (buttons ? Max(trail, .85f) : trail)), share = Math.Clamp(fz / (fz + rz + 100) + .02f + .05f * turn, .4f, .8f), total = brk * Min(capF / share, capR / (1 - share)) * MuLong * grab * .97f * ease;
                 for (int i = 0; i < 4; i++)
                 {
-                    ref var t = ref W[i]; bool f = i < 2; float T = total * (f ? share : 1 - share) / 2 * t.r, k = -t.kap * Sgn(u) / KapP;
+                    ref var t = ref W[i]; bool f = i < 2; float T = total * (f ? share : 1 - share) / 2 * t.r, k = -t.kap * Sgn(u) / KapP; if (abs > 0) T *= Lerp(1, Min(1, 2 * t.fz / ((f ? fz : rz) + 1)), abs);      // the anti-lock gives the light wheel on the inside of a corner no more than it can hold
                     if (abs > 0) { float sy = t.tan / (f ? TanF : TanR) * mix, room = Sqrt(Max(.05f, 1 - Min(.96f, sy * sy * .8f))); T = Lerp(T, Min(T, T * room * 1.02f) * Math.Clamp(1.1f - (k - .85f) * 2.4f, .05f, 1.1f), abs); }
                     else { t.locked = k > 2.2f && au > 3 ? t.locked + dt : k < 1.1f ? Max(0, t.locked - dt * 6) : t.locked; if (t.locked > .22f) T *= .3f; }     // a locked wheel: the driver feels it and eases off
                     float J2 = f ? Jw : J, dW = T / J2 * dt; if (!f) back += T * Abs(t.w); if (Abs(t.w) <= dW) t.w = 0; else t.w -= Sgn(t.w) * dW;

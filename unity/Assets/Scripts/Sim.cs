@@ -189,7 +189,7 @@ namespace Pitwall
             if (racing && !ai) { stuckT = Abs(c.v) < 1.5f && P.thr > .5f && raceT > 6 ? stuckT + dt : Min(stuckT, 0); if (stuckT > 2.5f) { stuckT = -20; Coach("Stuck? Tap <b>RESET</b> to go back to the middle of the road, or hold the brake to reverse.", 5); } }
             // ---- reverse: stopped and still holding the brake
             if (racing && !ai) { if (!rev) { revT = brkIn > .5f && thrIn < .1f && c.v < .5f ? revT + dt : 0; if (revT > .6f) rev = true; } else if (V.u > -.25f && (thrIn > .1f || brkIn < .1f)) { rev = false; revT = 0; } } else if (rev) { rev = false; revT = 0; }
-            c.steer = ai || arrows && !rookie ? steerIn : U.Approach(c.steer, steerIn, dt * (steerIn == 0 ? 10 : arrows ? Aid.Rate + 3 : 12));
+            c.steer = ai || arrows && !rookie ? steerIn : U.Approach(c.steer, steerIn, dt * (arrows ? steerIn == 0 ? 10 : Aid.Rate + 3 : Aid.Follow));
             var pd = new Pedals { steer = c.steer, thr = thrIn, brk = brkIn, boost = racing && P.boost, ers = ersMode, reverse = rev };
             if (rev) { pd.thr = V.u > -7 ? brkIn : 0; pd.brk = thrIn; } else if (c.v < .4f && thrIn < .05f) pd.brk = Max(pd.brk, .5f);      // standing still, also on a hill
             if (spinning && assist) { pd.thr = 0; pd.brk = Max(pd.brk, .6f); }

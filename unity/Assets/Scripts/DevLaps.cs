@@ -38,7 +38,7 @@ namespace Pitwall
             }
             Restore(); Quit();
         }
-        static void Feel() { if (Arg("pro") is { } pro) { var q = System.Array.ConvertAll(pro.Split('/'), x => float.Parse(x, System.Globalization.CultureInfo.InvariantCulture)); (Aid.ProHelp, Aid.ProYield, Aid.ProLift, Aid.ProQuick) = (q[0], q[1], q[2], q[3] > 0); } Sim.Watch = Arg("watch") != null ? new() : null; Aid.Knock = Num(Arg("knock") ?? "", Aid.Knock); Aid.Rescue = Num(Arg("rescue") ?? "", Aid.Rescue); if (Arg("feel") is { } feel) { var q = System.Array.ConvertAll(feel.Split('/'), x => float.Parse(x, System.Globalization.CultureInfo.InvariantCulture)); (Aid.Hold, Aid.Rate, Aid.Soft, Aid.Bite, Vehicle.Press) = (q[0], q[1], q[2], q[3], q[4]); Aid.BiteWet = q.Length > 5 ? q[5] : q[3]; } }
+        static void Feel() { if (Arg("sure") is { } sure) { var q = System.Array.ConvertAll(sure.Split('/'), x => float.Parse(x, System.Globalization.CultureInfo.InvariantCulture)); (Aid.Corner, Aid.CornerWet, Aid.Mix, Aid.Help) = (q[0], q[1], q[2], q[3]); if (q.Length > 4) Aid.Lift = q[4]; if (q.Length > 5) Aid.Trust = q[5]; if (q.Length > 6) Aid.Yield = q[6]; if (q.Length > 7) Aid.Edge = q[7]; } Vehicle.Turn = Num(Arg("wheels") ?? "", Vehicle.Turn); if (Arg("pro") is { } pro) { var q = System.Array.ConvertAll(pro.Split('/'), x => float.Parse(x, System.Globalization.CultureInfo.InvariantCulture)); (Aid.ProHelp, Aid.ProYield, Aid.ProLift, Aid.ProQuick) = (q[0], q[1], q[2], q[3] > 0); } Sim.Watch = Arg("watch") != null ? new() : null; Aid.Knock = Num(Arg("knock") ?? "", Aid.Knock); Aid.Rescue = Num(Arg("rescue") ?? "", Aid.Rescue); if (Arg("feel") is { } feel) { var q = System.Array.ConvertAll(feel.Split('/'), x => float.Parse(x, System.Globalization.CultureInfo.InvariantCulture)); (Aid.Hold, Aid.Rate, Aid.Soft, Aid.Bite, Vehicle.Press) = (q[0], q[1], q[2], q[3], q[4]); Aid.BiteWet = q.Length > 5 ? q[5] : q[3]; } }
         /// <summary>how far the car needs to stop on the start straight, with the BRAKE button held and no steering</summary>
         IEnumerator AllStops(int circuit)
         {
@@ -54,8 +54,7 @@ namespace Pitwall
         /// <summary>holds:(circuit) -log (file): every long press of a real drive, taken from the "PW press" notes in a phone's log, pressed again at the same place and speed; then the same presses on a straight at several speeds</summary>
         IEnumerator AllHolds(int circuit)
         {
-            Keep(); Feel(); if (Arg("sure") is { } sure) { var q = System.Array.ConvertAll(sure.Split('/'), x => float.Parse(x, System.Globalization.CultureInfo.InvariantCulture)); (Aid.Corner, Aid.CornerWet, Aid.Mix, Aid.Help) = (q[0], q[1], q[2], q[3]); if (q.Length > 4) Aid.Lift = q[4]; if (q.Length > 5) Aid.Trust = q[5]; if (q.Length > 6) Aid.Yield = q[6]; if (q.Length > 7) Aid.Edge = q[7]; }
-            yield return Circuit(circuit); var T = A.race.sim.T; var ci = System.Globalization.CultureInfo.InvariantCulture; var ev = new List<(string k, float t, float v, float s, float x)>();
+            Keep(); Feel(); yield return Circuit(circuit); var T = A.race.sim.T; var ci = System.Globalization.CultureInfo.InvariantCulture; var ev = new List<(string k, float t, float v, float s, float x)>();
             foreach (var l in System.IO.File.ReadAllLines(Arg("log"))) { if (l.Contains("PW loaded")) ev.Clear(); var m = System.Text.RegularExpressions.Regex.Match(l, @"PW press ?(.*?) at ([\d.]+) s, (-?\d+) km/h, (-?\d+) m, side (-?[\d.]+)"); if (m.Success) ev.Add((m.Groups[1].Value, float.Parse(m.Groups[2].Value, ci), float.Parse(m.Groups[3].Value, ci), float.Parse(m.Groups[4].Value, ci), float.Parse(m.Groups[5].Value, ci))); }
             (float v, float lat, float brake, int hits, float secs) Press(string k, float v, float at, float x, float secs, Mode mode, string tyre, float side = 0)
             {
@@ -102,7 +101,7 @@ namespace Pitwall
         /// <summary>a beginner with slow thumbs: full arrows a quarter of a second late, gas always down; steers along the road in Easy, along the coloured line in Rookie and Pro, and brakes there when the corner looks too fast</summary>
         IEnumerator AllNovices(int from, int to, int laps)
         {
-            Keep(); Aid.Help = Num(Arg("help") ?? "", Aid.Help); Feel(); if (Arg("sure") is { } sure) { var q = System.Array.ConvertAll(sure.Split('/'), x => float.Parse(x, System.Globalization.CultureInfo.InvariantCulture)); (Aid.Corner, Aid.CornerWet, Aid.Mix, Aid.Help) = (q[0], q[1], q[2], q[3]); if (q.Length > 4) Aid.Lift = q[4]; if (q.Length > 5) Aid.Trust = q[5]; if (q.Length > 6) Aid.Yield = q[6]; if (q.Length > 7) Aid.Edge = q[7]; } float sumOff = 0, sumT = 0; int sumLim = 0, sumWall = 0, sumSpin = 0, sumBack = 0, sumN = 0; float thumb = Num(Arg("thumb") ?? "0.08", .08f);
+            Keep(); Aid.Help = Num(Arg("help") ?? "", Aid.Help); Feel(); float sumOff = 0, sumT = 0; int sumLim = 0, sumWall = 0, sumSpin = 0, sumBack = 0, sumN = 0; float thumb = Num(Arg("thumb") ?? "0.08", .08f);
             int rivals = (int)Num(Arg("rivals") ?? "0", 0); float early = .45f, share = 1, gap = .2f; if (Arg("early") is { } ea) { var q = System.Array.ConvertAll(ea.Split('/'), x => float.Parse(x, System.Globalization.CultureInfo.InvariantCulture)); (early, share, gap) = (q[0], q[1], q[2]); } bool tap = Arg("tap") != null;
             for (int i = from; i <= to; i++)
             {

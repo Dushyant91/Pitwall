@@ -209,16 +209,21 @@ namespace Pitwall
         // ---------- leave the player's progress as it was ----------
         static IEnumerable<string> Keys() => new[] { "drive", "learn-at", "react", "quiz", "sound" }.Concat(Content.I.tracks.SelectMany(t => new[] { "best2-" + t.id }.Concat(Enum.GetNames(typeof(Mode)).Select(m => $"medal-{t.id}-{m}")))).Concat(Content.I.challenges.Select(c => "done-ch-" + c.id)).Concat(Learn.Chapters.Select(c => "done-" + c.id));
         static string Spare => Path.Combine(Application.persistentDataPath, Application.isMobilePlatform ? "spare" : "spare" + System.Diagnostics.Process.GetCurrentProcess().Id);      // on the PC several test runs may go at once
-        static void Keep()
+        /// <summary>PC test runs side by side share one save folder: only one at a time may copy or put back</summary>
+        static FileStream Alone() { if (Application.isMobilePlatform) return null; for (int n = 0; ; n++) try { return File.Open(Path.Combine(Application.persistentDataPath, "saves.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None); } catch (IOException) when (n < 200) { System.Threading.Thread.Sleep(50); } }
+        static void Keep() { using (Alone()) KeepAll(); }
+        static void Restore() { using (Alone()) RestoreAll(); }
+        static void KeepAll()
         {
             InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;      // another window in front must not cut off the simulated controls
-            if (Directory.Exists(Spare)) Restore(); Directory.CreateDirectory(Spare); foreach (var g in Directory.GetFiles(Application.persistentDataPath, "ghost-*.bin")) File.Copy(g, Path.Combine(Spare, Path.GetFileName(g)), true);
+            if (Directory.Exists(Spare)) RestoreAll(); Directory.CreateDirectory(Spare); foreach (var g in Directory.GetFiles(Application.persistentDataPath, "ghost-*.bin")) File.Copy(g, Path.Combine(Spare, Path.GetFileName(g)), true);
             var v = new List<string>(); foreach (var k in Keys()) if (PlayerPrefs.HasKey(k)) { string s = PlayerPrefs.GetString(k, "\u0001"); if (s != "\u0001") v.Add("s" + k + "\t" + s); else { int i = PlayerPrefs.GetInt(k, int.MinValue); v.Add(i != int.MinValue ? "i" + k + "\t" + i : "f" + k + "\t" + PlayerPrefs.GetFloat(k).ToString("R", System.Globalization.CultureInfo.InvariantCulture)); } } File.WriteAllLines(Path.Combine(Spare, "prefs.txt"), v); Debug.Log($"PW kept {v.Count} saved values");
         }
-        static void Restore()
+        static void RestoreAll()
         {
             foreach (var k in Keys()) PlayerPrefs.DeleteKey(k); foreach (var l in File.ReadAllLines(Path.Combine(Spare, "prefs.txt"))) { var p = l.Substring(1).Split('\t', 2); if (l[0] == 's') PlayerPrefs.SetString(p[0], p[1]); else if (l[0] == 'i') PlayerPrefs.SetInt(p[0], int.Parse(p[1])); else PlayerPrefs.SetFloat(p[0], float.Parse(p[1], System.Globalization.CultureInfo.InvariantCulture)); } PlayerPrefs.Save();
-            foreach (var g in Directory.GetFiles(Application.persistentDataPath, "ghost-*.bin")) File.Delete(g); foreach (var g in Directory.GetFiles(Spare, "ghost-*.bin")) File.Copy(g, Path.Combine(Application.persistentDataPath, Path.GetFileName(g)), true); Directory.Delete(Spare, true); Debug.Log("PW saved values put back");
+            foreach (var g in Directory.GetFiles(Application.persistentDataPath, "ghost-*.bin")) if (!File.Exists(Path.Combine(Spare, Path.GetFileName(g)))) File.Delete(g); foreach (var g in Directory.GetFiles(Spare, "ghost-*.bin")) { var to = Path.Combine(Application.persistentDataPath, Path.GetFileName(g)); if (!File.Exists(to) || !File.ReadAllBytes(g).SequenceEqual(File.ReadAllBytes(to))) File.Copy(g, to, true); }      // unchanged ones stay: another test run may be reading them
+            Directory.Delete(Spare, true); Debug.Log("PW saved values put back");
         }
     }
 }
