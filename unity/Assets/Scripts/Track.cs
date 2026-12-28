@@ -145,7 +145,7 @@ namespace Pitwall
                 case "water": return new Material(Sh("Water"));
                 case "road": x = roadMat = new Material(Sh("Road")); x.SetTexture("_Bump", Surf("asphalt_n")); x.SetFloat("_Half", halfW); x.SetFloat("_Lap", 15 / (N * ds)); x.SetFloat("_Wet", wet ? 1 : 0); break;
                 case "ground": case "gravel": case "lawn": case "turf": case "sand": case "floor": case "terr": case "field": case "apron":
-                    x = new Material(Sh("Ground")); Ground(x, k != "ground" ? k : d.sky.sandy == 1 ? "sand" : d.sky.urban == 1 ? "pave" : info.id is "esp" or "mad" or "usa" or "mex" ? "dry" : "grass");
+                    x = new Material(Sh("Ground")); Ground(x, k != "ground" ? k : d.sky.sandy == 1 ? "sand" : d.sky.urban == 1 ? "pave" : info.id is "esp" or "por" or "mad" or "usa" or "mex" ? "dry" : "grass");
                     if (k == "turf") x.SetFloat("_Keep", 0);
                     if (d.sky.sandy == 1 && k is "ground" or "sand" or "terr") { var q = x.GetVector("_Tint"); q.w = night && d.sky.dusk != 1 ? .45f : .2f; if (d.sky.dusk == 1) { q.x *= 1.28f; q.y *= 1.1f; q.z *= .86f; } x.SetVector("_Tint", q); }
                     if (k == "ground" && d.sky.urban == 1 && night) x.SetVector("_Tint", new Vector4(10, 9.2f, 7));        // the web game paints the ground of its night cities nearly black; here the lamps do that

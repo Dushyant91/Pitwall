@@ -38,8 +38,8 @@ namespace Pitwall
 
         // ---------- set for the race ----------
         public float modeGrip = 1, clZ, cdZ, clX, cdX, balance = .445f, air = 1;       // wings shut for corners (Z) or open on straights (X)
-        public float tc = 1.25f, abs = 0, esc = 0, align = .8f, selfSteer = .35f, trail = .6f, calm = .08f;            // driver aids
-        public bool buttons;                                                           // steering, gas and brake are on/off buttons: the driver's hands and feet do the fine work that a stick and triggers would allow
+        public float tc = 1.25f, abs = 0, esc = 0, align = .8f, selfSteer = .35f, trail = .6f, calm = .08f, bite = 1, corner = 1, mix = 1, rescue = 0;            // driver aids
+        internal static float Press = 25; public bool buttons;                                                           // steering, gas and brake are on/off buttons: the driver's hands and feet do the fine work that a stick and triggers would allow
         public float wingLoss, wingBias, tow, dirty;                                   // front wing damage 0..1 and which side, slipstream
         // ---------- where it is ----------
         public float x, z, h, u, w, r;                                                 // position, heading; speed forward, speed left, turning rate
@@ -134,29 +134,29 @@ namespace Pitwall
             float cs = Cos(delta), sn = Sin(delta);
 
             // ---------- tyres
-            float fxB = 0, fyB = 0, mz = 0, capR = 0, capF = 0;
+            float grab = 1 + (bite - 1) * brk, fxB = 0, fyB = 0, mz = 0, capR = 0, capF = 0;
             for (int i = 0; i < 4; i++)
             {
                 ref var t = ref W[i]; bool f = i < 2; float vx = u - r * t.y, vy = w + r * t.x, vl = f ? vx * cs + vy * sn : vx, vt = f ? -vx * sn + vy * cs : vy, al = Abs(vl), slip = t.w * t.r - vl;
                 float lx = LagX, ly = LagY; t.kap = Math.Clamp((t.kap + slip * dt / lx) / (1 + Max(al, .4f) * dt / lx), -3, 3); t.tan = Math.Clamp((t.tan + vt * dt / ly) / (1 + Max(al, .4f) * dt / ly), -3, 3);
-                float damp = Clamp01(1 - al / 8) * .05f, sx = (t.kap + slip * damp) / KapP, sy = (t.tan + vt * damp) / (f ? TanF : TanR), rho = Sqrt(sx * sx + sy * sy) + 1e-6f; t.rho = rho; t.slide = Sqrt(slip * slip + vt * vt);
-                float mu = (f ? MuF : MuR) * modeGrip * t.mu * t.grip * Pow(Max(t.fz, 200) / Fz0, -Sens) / (1 + .0025f * Max(0, rho - 1) * Min(t.slide, 60)), D = mu * t.fz, g = Shape(rho) * D / rho;
-                t.fx = g * sx * MuLong; t.fy = -g * sy; if (f) capF += D; else capR += D;
+                float damp = Clamp01(1 - al / 8) * .05f, sx = (t.kap + slip * damp) / KapP, sy = (t.tan + vt * damp) / (f ? TanF : TanR), rho = Sqrt(sx * sx + sy * sy) + 1e-6f, m2 = mix * mix, rx = Sqrt(sx * sx + sy * sy * m2) + 1e-6f, ry = Sqrt(sx * sx * m2 + sy * sy) + 1e-6f;      // mix 1: a real tyre, which shares one grip between braking and steering; less than 1: Easy and Rookie can do both at once t.rho = rho; t.slide = Sqrt(slip * slip + vt * vt);
+                float mu = (f ? MuF : MuR) * modeGrip * t.mu * t.grip * Pow(Max(t.fz, 200) / Fz0, -Sens) / (1 + .0025f * Max(0, rho - 1) * Min(t.slide, 60)), D = mu * t.fz;
+                t.fx = Shape(rx) * D / rx * sx * MuLong * (sx * u < 0 ? grab : 1); t.fy = -Shape(ry) * D / ry * sy * corner; if (f) capF += D; else capR += D;
                 float X = f ? t.fx * cs - t.fy * sn : t.fx, Y = f ? t.fx * sn + t.fy * cs : t.fy;
                 float dragF = (Crr + t.drag) * t.fz, vw = Sqrt(vx * vx + vy * vy); if (vw > .05f) { float k = dragF * Clamp01(vw / 1.5f) / vw; X -= k * vx; Y -= k * vy; }
                 fxB += X; fyB += Y; mz += t.x * Y - t.y * X;
             }
 
-            float can = Min(capF * WB / B, capR * WB / A) / Mass; turnMax += (can - turnMax) * Min(1, dt * 12);
+            float can = Min(capF * WB / B, capR * WB / A) / Mass * corner; turnMax += (can - turnMax) * Min(1, dt * 12);
 
             // ---------- pedals and power
-            Power(p, dt, v, capF, capR);
+            Power(p, dt, v, capF, capR, grab);
 
             // ---------- the car moves
             float drag = q * cd, gx = -Mass * G * slope; float side = -.5f * Rho * air * 1.4f * w * v;
             if (esc > 0 && v > 8)
             {   // Easy and Rookie: the car brakes single wheels to hold its line
-                float need = Math.Clamp(-fyB / Mass / Max(v, 8) + r, -2, 2), beta = -Atan2(w, Max(au, 1)), over = Max(0, Abs(beta) - .045f) * Sgn(beta); mz += Math.Clamp(-(over * 95e3f + need * Abs(over) * 40e3f + (Abs(beta) > .03f ? (r - ay / Max(v, 8)) * 5e3f : 0)), -9e3f, 9e3f) * esc;
+                float need = Math.Clamp(-fyB / Mass / Max(v, 8) + r, -2, 2), beta = -Atan2(w, Max(au, 1)), over = Max(0, Abs(beta) - .045f) * Sgn(beta), most = 9e3f * (1 + rescue * Math.Clamp((Abs(beta) - .12f) / .15f, 0, 1)); mz += Math.Clamp(-(over * 95e3f + need * Abs(over) * 40e3f + (Abs(beta) > .03f ? (r - ay / Max(v, 8)) * 5e3f : 0)), -most, most) * esc;
             }
             float aX = (fxB - Sgn(u) * drag + gx) / Mass, aY = (fyB + side) / Mass; u += (aX + r * w) * dt; w += (aY - r * u) * dt; r += mz / Iz * dt;
             if (thr < .02f && brk > .3f && v < .35f) { u *= .9f; w *= .9f; r *= .9f; }
@@ -168,12 +168,12 @@ namespace Pitwall
             heave += heaveV * dt; pitch += pitchV * dt; roll += rollV * dt;
         }
 
-        void Power(in Pedals p, float dt, float v, float capF, float capR)
+        void Power(in Pedals p, float dt, float v, float capF, float capR, float grab)
         {
             float wm = (W[2].w + W[3].w) / 2, R = W[2].r, ratio = Ratio(gear), nWheel = Abs(wm) * ratio * 30 / PI, au = Abs(u); bool rev = p.reverse; float kmh = au * 3.6f;
             // the feet: pedals take a moment to move. With buttons they also ease off when the tail comes round too far to catch
             float slide = Abs(Beta), gas = p.thr, stop = p.brk; if (buttons && !rev && abs < .5f && v > 7 && slide < 1.3f) { gas *= 1 - .85f * Clamp01((slide - .24f) / (r * Beta > 0 ? .22f : .4f)); stop *= 1 - .8f * Clamp01((slide - .09f) / .16f); }
-            thr = Approach(thr, gas, dt * (gas > thr ? 5.5f : 14)); brk = Approach(brk, stop, dt * (stop > brk ? 9 : 14));
+            thr = Approach(thr, gas, dt * (gas > thr ? 5.5f : 14)); brk = Approach(brk, stop, dt * (stop > brk ? buttons ? Press : 9 : 14));
             // gearbox: a shift cuts the drive for a few hundredths of a second
             shiftT = Max(0, shiftT - dt); shiftWait = Max(0, shiftWait - dt); float nRoad = au / R * ratio * 30 / PI;
             if (!rev && shiftWait <= 0)
@@ -193,7 +193,7 @@ namespace Pitwall
             float torque = shiftT > 0 ? 0 : IcePower(n) / (Max(n, 3500) * PI / 30) * thr; float tk = Min(500, K / (Max(n, 3500) * PI / 30)); K = tk * Max(n, 3500) * PI / 30;
             if (p.ers == 2 && !p.boost && thr > .9f && kmh > 235 && soc < .995f) { H = 200e3f * Clamp01((kmh - 235) / 40); tk = -H / (Max(n, 3500) * PI / 30); }    // the engine charges the battery at the end of the straight
             if (thr < .03f && kmh > 60 && soc < .995f && !rev) H = 90e3f * (.3f + .7f * firm);                                                               // lifting off charges it too, gently in the rain
-            float drive = (torque + tk) * ratio * eta, syR = Max(Abs(W[2].tan), Abs(W[3].tan)) / TanR; iceW = torque * n * PI / 30;
+            float drive = (torque + tk) * ratio * eta, syR = Max(Abs(W[2].tan), Abs(W[3].tan)) / TanR * mix; iceW = torque * n * PI / 30;
             if (thr < .03f && !rev && brk < .02f)
             {   // off the gas the engine and the charging motor slow the rear wheels, but never more than the tyres can carry
                 float turns = Max(8, Abs(wm)), coast = (38 + n * .0035f) * ratio * Clamp01(au / 8) + H / turns, most = .35f * capR * R * Sqrt(Max(.12f, 1 - Min(1, syR * syR * .8f))); if (coast > most) { H = Max(0, H - (coast - most) * turns); coast = most; } drive -= coast;
@@ -214,11 +214,11 @@ namespace Pitwall
             lockF = lockR = 0; float back = 0;
             if (brk > .01f)
             {
-                float fz = W[0].fz + W[1].fz, rz = W[2].fz + W[3].fz, turn = Min(1, Max(Abs(ay) / Max(8, turnMax), buttons && abs < .5f ? Abs(steer) * .85f : 0)), ease = Sqrt(1 - turn * turn * (buttons ? Max(trail, .85f) : trail)), share = Math.Clamp(fz / (fz + rz + 100) + .02f + .05f * turn, .4f, .8f), total = brk * Min(capF / share, capR / (1 - share)) * MuLong * .97f * ease;
+                float fz = W[0].fz + W[1].fz, rz = W[2].fz + W[3].fz, turn = Min(1, Max(Abs(ay) / Max(8, turnMax), buttons && abs < .5f ? Abs(steer) * .85f : 0)), ease = Sqrt(1 - turn * turn * mix * mix * (buttons ? Max(trail, .85f) : trail)), share = Math.Clamp(fz / (fz + rz + 100) + .02f + .05f * turn, .4f, .8f), total = brk * Min(capF / share, capR / (1 - share)) * MuLong * grab * .97f * ease;
                 for (int i = 0; i < 4; i++)
                 {
                     ref var t = ref W[i]; bool f = i < 2; float T = total * (f ? share : 1 - share) / 2 * t.r, k = -t.kap * Sgn(u) / KapP;
-                    if (abs > 0) { float sy = t.tan / (f ? TanF : TanR), room = Sqrt(Max(.05f, 1 - Min(.96f, sy * sy * .8f))); T = Lerp(T, Min(T, T * room * 1.02f) * Math.Clamp(1.1f - (k - .85f) * 2.4f, .05f, 1.1f), abs); }
+                    if (abs > 0) { float sy = t.tan / (f ? TanF : TanR) * mix, room = Sqrt(Max(.05f, 1 - Min(.96f, sy * sy * .8f))); T = Lerp(T, Min(T, T * room * 1.02f) * Math.Clamp(1.1f - (k - .85f) * 2.4f, .05f, 1.1f), abs); }
                     else { t.locked = k > 2.2f && au > 3 ? t.locked + dt : k < 1.1f ? Max(0, t.locked - dt * 6) : t.locked; if (t.locked > .22f) T *= .3f; }     // a locked wheel: the driver feels it and eases off
                     float J2 = f ? Jw : J, dW = T / J2 * dt; if (!f) back += T * Abs(t.w); if (Abs(t.w) <= dW) t.w = 0; else t.w -= Sgn(t.w) * dW;
                     if (au > 6 && k > 2.2f) { if (f) lockF = Max(lockF, Clamp01((k - 2.2f) / 4)); else lockR = Max(lockR, Clamp01((k - 2.2f) / 4)); }

@@ -3,6 +3,21 @@ using static UnityEngine.Mathf;
 
 namespace Pitwall
 {
+    /// <summary>Sits behind everything that plays: when several loud sounds meet, it turns the whole mix down for a moment instead of letting it crackle.</summary>
+    public class Limiter : MonoBehaviour
+    {
+        const float Most = .95f; float gain = 1, back; internal static bool Off;
+        void Awake() => back = 1 / (.25f * AudioSettings.outputSampleRate);
+        void OnAudioFilterRead(float[] d, int channels)
+        {
+            if (Off) return;
+            for (int i = 0; i + channels <= d.Length; i += channels)
+            {
+                float top = 0; for (int c = 0; c < channels; c++) top = System.Math.Max(top, System.Math.Abs(d[i + c]));
+                gain = System.Math.Min(1, gain + back); if (top * gain > Most) gain = Most / top; if (gain < 1) for (int c = 0; c < channels; c++) d[i + c] *= gain;
+            }
+        }
+    }
     /// <summary>Real engine, tyre and crowd recordings by Edvvc (CC BY-SA 3.0), pitched with the revs; wind, kerbs, rain and hybrid whine are made from noise.</summary>
     public class Sound : MonoBehaviour
     {

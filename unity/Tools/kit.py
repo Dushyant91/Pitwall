@@ -4,6 +4,7 @@ Run: python Tools/kit.py [crowd fence boards fronts house]"""
 import os, sys, json, math, glob
 import numpy as np, cv2
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
+from logo import lettering
 HERE = os.path.dirname(os.path.abspath(__file__)); RES = os.path.join(HERE, '../Assets/Resources'); OUT = os.path.join(RES, 'surf'); os.makedirs(OUT, exist_ok=True)
 rs = np.random.RandomState(7)
 
@@ -82,7 +83,10 @@ def boards():
     W, R = 1024, 128; im = Image.new('RGB', (W, R * 8)); d = ImageDraw.Draw(im)
     rows = [('#c8101a', '#ffffff', 'PITWALL', 'Orbitron-Bold.ttf'), ('#f2f2ef', '#15161c', 'PITWALL', 'Orbitron-Bold.ttf'), ('#14161d', '#ffffff', 'LIGHTS OUT', 'Titillium-Bold.ttf'), ('#f2f2ef', '#c8101a', 'BRAKE LATE', 'Titillium-Bold.ttf'), ('#123b7a', '#ffffff', 'RACE WEEKEND', 'Titillium-Bold.ttf'), ('#f0c419', '#15161c', 'BOX BOX BOX', 'Titillium-Bold.ttf'), ('#0f6a4a', '#ffffff', 'EVERY TENTH COUNTS', 'Titillium-Bold.ttf'), ('#14161d', '#e33a2e', 'PITWALL', 'Orbitron-Bold.ttf')]
     for i, (bg, fg, s, f) in enumerate(rows):
-        y = i * R; d.rectangle([0, y, W, y + R], fill=bg); text(d, (70, y + 24, W - 70, y + R - 24), s, f, fg, 10 if 'Orb' in f else 5)
+        y = i * R; d.rectangle([0, y, W, y + R], fill=bg)
+        if s == 'PITWALL':
+            for m, col in zip(lettering(74), {0: ('#ffffff', '#ffffff'), 1: ('#15161c', '#c8101a'), 7: ('#ffffff', '#ff2a1f')}[i]): im.paste(col, ((W - m.shape[1]) // 2, y + (R - 78) // 2), Image.fromarray((m * 255).astype(np.uint8)))
+        else: text(d, (70, y + 24, W - 70, y + R - 24), s, f, fg, 5)
         if i in (0, 7): d.polygon([(0, y), (46, y), (16, y + R), (0, y + R)], fill=fg); d.polygon([(W, y), (W - 16, y), (W - 46, y + R), (W, y + R)], fill=fg)
         d.rectangle([0, y + R - 4, W, y + R], fill='#2a2b30'); d.line([(0, y), (0, y + R)], fill='#333333', width=2)
     save('boards', worn(np.asarray(im).astype(np.float32) / 255, 3), jpg=True)

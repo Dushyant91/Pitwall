@@ -49,6 +49,21 @@ namespace Pitwall
         public static Label Title(string t) { var p = t.Split('|'); return Txt(p.Length > 1 ? $"{p[0]}<color=#ff3b30>{p[1]}</color>" : t, "h2"); }
 
         // ---------- drawing ----------
+        /// <summary>the PITWALL lettering, from the same outlines as Tools/logo/lettering.svg; h is the height of the letters</summary>
+        public static Art Logo(float h)
+        {
+            var a = new Art("", (p, r) =>
+            {
+                float s = r.height / 100; Vector2 V(float x, float y) => new(r.x + (x + (100 - y) * .2126f) * s, r.y + y * s);      // letters on a height of 100, leaning 12 degrees
+                void Go(string col, float at, params float[][] rings) { p.fillColor = U.Hex(col); p.BeginPath(); foreach (var q in rings) { p.MoveTo(V(at + q[0], q[1])); for (int i = 2; i < q.Length; i += 2) p.LineTo(V(at + q[i], q[i + 1])); p.ClosePath(); } p.Fill(FillRule.OddEven); }
+                const string white = "#f5f5f8", red = "#ff2a1f";
+                Go(white, 0, new float[] { 0, 0, 62, 0, 74, 12, 74, 52, 62, 64, 25, 64, 25, 100, 0, 100 }, new float[] { 25, 21, 25, 43, 46, 43, 49, 40, 49, 24, 46, 21 });
+                Go(white, 83, new float[] { 0, 0, 25, 0, 25, 100, 0, 100 }); Go(white, 117, new float[] { 0, 0, 74, 0, 74, 21, 49.5f, 21, 49.5f, 100, 24.5f, 100, 24.5f, 21, 0, 21 });
+                Go(red, 198, new float[] { 0, 0, 25, 0, 25, 62, 46, 30, 70, 30, 91, 62, 91, 0, 116, 0, 116, 100, 91, 100, 58, 56, 25, 100, 0, 100 }); Go(red, 318, new float[] { 34, 0, 58, 0, 92, 100, 65, 100, 46, 38, 27, 100, 0, 100 });
+                Go(red, 416, new float[] { 0, 0, 25, 0, 25, 79, 64, 79, 64, 100, 0, 100 }); Go(red, 489, new float[] { 0, 0, 25, 0, 25, 79, 90, 79, 76, 100, 0, 100 });
+            });
+            a.style.height = h; a.style.width = h * 5.836f; return a;
+        }
         public static void Line(this Painter2D p, Color c, float w, bool close, params Vector2[] v) { p.strokeColor = c; p.lineWidth = w; p.lineJoin = LineJoin.Round; p.lineCap = LineCap.Round; p.BeginPath(); p.MoveTo(v[0]); for (int i = 1; i < v.Length; i++) p.LineTo(v[i]); if (close) p.ClosePath(); p.Stroke(); }
         public static void Fill(this Painter2D p, Color c, params Vector2[] v) { p.fillColor = c; p.BeginPath(); p.MoveTo(v[0]); for (int i = 1; i < v.Length; i++) p.LineTo(v[i]); p.ClosePath(); p.Fill(); }
         public static void Dot(this Painter2D p, Color c, Vector2 at, float r) { p.fillColor = c; p.BeginPath(); p.Arc(at, r, 0, 360); p.Fill(); }

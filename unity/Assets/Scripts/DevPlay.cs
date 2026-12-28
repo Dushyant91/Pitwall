@@ -14,6 +14,7 @@ namespace Pitwall
     ///   play:(challenge or circuit):(laps):(speed):(Easy|Rookie|Pro):(graphics 0-2):(rivals):(dry|wet)   a whole race or challenge, then results, replay, race again
     ///   novice:(circuit):(laps):(speed):(Easy|Rookie|Pro):(rivals):(dry|wet):(tc/esc/calm):(none = never steers)                                a beginner: thumbs on the arrows, a quarter of a second late, gas down all the time
     ///   stunt:(circuit):(dry|wet):(graphics 0-2):(names, with commas)                                      burnout, donut, drift, lock, gravel, grass, runoff, wall, floor, kerb: smoke, dust, sparks and marks, with pictures
+    ///   pit:(circuit):(dry|wet):(graphics 0-2):(hit = with a broken wing)                                  a pit stop with taps on BOX: called, announced, called off, called again, counted down, driven off with a finger on the gas
     ///   learnplay                                                                                          the interactive Learn pages and the whole quiz
     ///   cancel                                                                                             leaves after 0, 1, 2 ... 45 frames of loading a circuit, and looks for errors and leftovers
     ///   session:(seconds in each):(circuits):(graphics 0-2)                                               several races in one visit, with the frame rate of every second
@@ -63,8 +64,10 @@ namespace Pitwall
         }
         /// <summary>aims at the middle of the road ahead with the arrows, always late. Easy brakes for this driver, in the other modes they brake when the line on the road turns red.</summary>
         IEnumerator Novice(string id, int laps, float speed, Mode mode, int rivals, string wx, string aids, bool hands)
-        {
-            Keep(); pad = InputSystem.AddDevice<Gamepad>(); var o = Store.Opt; o.laps = laps; o.mode = mode; o.gfx = 0; o.rivals = rivals; o.weather = wx; o.tyre = wx == "wet" ? "W" : "M"; o.steer = 0; o.cam = 0; o.track = Content.I.TrackIndex(id); A.Drive(null); yield return Ready(); var s = A.race.sim; var T = s.T; Speed = speed; QualitySettings.vSyncCount = 0; Application.targetFrameRate = 240; if (aids != "") { var q = aids.Split('/'); float F(int i) => float.Parse(q[i], System.Globalization.CultureInfo.InvariantCulture); s.V.tc = F(0); s.V.esc = F(1); s.V.calm = F(2); }
+        { Feel();
+            Keep(); pad = InputSystem.AddDevice<Gamepad>(); screen = InputSystem.AddDevice<Touchscreen>(); string foot = "", thumb = "";      // drives with the buttons on the screen, as a player does: a gamepad's triggers switch part of the help off
+            void Hold(int id, ref string was, string now) { if (was == now) return; if (was != "") Up(id); if (now != "") { var r = A.race.hud.Pad(now); var p = r.center / A.wide.parent.worldBound.size; at[id] = new Vector2(p.x * Screen.width, (1 - p.y) * Screen.height); Send(id, UnityEngine.InputSystem.TouchPhase.Began, at[id]); } was = now; }
+            var o = Store.Opt; o.laps = laps; o.mode = mode; o.gfx = 0; o.rivals = rivals; o.weather = wx; o.tyre = wx == "wet" ? "W" : "M"; o.steer = 0; o.cam = 0; o.track = Content.I.TrackIndex(id); A.Drive(null); yield return Ready(); var s = A.race.sim; var T = s.T; Speed = speed; QualitySettings.vSyncCount = 0; Application.targetFrameRate = 240; if (aids != "") { var q = aids.Split('/'); float F(int i) => float.Parse(q[i], System.Globalization.CultureInfo.InvariantCulture); s.V.tc = F(0); s.V.esc = F(1); s.V.calm = F(2); }
             var late = new Queue<(float t, int steer, bool brake)>(); float beta = 0, slid = 0, smoke = 0, still = 0; int spins = 0, resets = 0, was = 0; bool spun = false; (int steer, bool brake) hand = default; float limit = 900;
             while (s.phase != Phase.Done && s.raceT < limit)
             {
@@ -74,7 +77,7 @@ namespace Pitwall
                 {
                     int j = T.W(s.idx + Mathf.RoundToInt((9 + c.v * .75f) / T.ds)); float want = U.Wrap(Mathf.Atan2(T.px[j] - c.x, T.pz[j] - c.z) - (c.h - c.beta)); int st = !hands || Mathf.Abs(want) < .025f ? 0 : want > 0 ? 1 : -1; bool br = mode != Mode.Easy && c.v > s.refVp[T.W(s.idx + Mathf.RoundToInt(c.v * .5f / T.ds))] * .9f;
                     late.Enqueue((s.raceT + .25f, st, br)); while (late.Count > 0 && late.Peek().t <= s.raceT) { var q = late.Dequeue(); hand = (q.steer, q.brake); }
-                    g.rightTrigger = hand.brake ? 0 : 1; g.leftTrigger = hand.brake ? 1 : 0; if (hand.steer > 0) g = g.WithButton(GamepadButton.DpadLeft); else if (hand.steer < 0) g = g.WithButton(GamepadButton.DpadRight);
+                    Hold(1, ref foot, hand.brake ? "down" : "up"); Hold(2, ref thumb, hand.steer > 0 ? "left" : hand.steer < 0 ? "right" : "");
                     float b = Mathf.Abs(c.beta); if (c.v > 8) { beta = Mathf.Max(beta, b); if (b > .07f) slid += dt; if (Mathf.Max(s.slide[2], s.slide[3]) > .25f) smoke += dt; } if (s.spinning && !spun) spins++; spun = s.spinning;
                     still = c.v < 2 ? still + dt : 0; if (still > 5) { g = g.WithButton(GamepadButton.West); still = 0; resets++; }
                     if (s.lap != was) { was = s.lap; Debug.Log($"PW play novice {id} {mode} lap {was} at {s.raceT:0.0} s: walls {s.wallHits} limits {s.limits} spins {spins} resets {resets}"); }
@@ -102,6 +105,23 @@ namespace Pitwall
             float H = T.halfW, kw = T.kerbW; yield return Do("burnout", straight, 0, 0, 4, 0, 1, 0, .5f, 1.3f); yield return Do("donut", straight, 0, 0, 34, 1, 1, 0, .7f, 1.6f); yield return Do("drift", straight, -2, 0, 125, .8f, 1, 0, .6f, 1.1f); yield return Do("lock", straight, 0, 0, 270, 0, 0, 1, .5f, 1.2f);
             yield return Do("gravel", Find(i => T.verge[i] == 1 && T.wall[i] > H + 9), H + kw + 3.2f, 0, 150, 0, .6f, 0, .5f, 1.1f); yield return Do("grass", Find(i => T.verge[i] == 0 && Mathf.Abs(T.k[i]) < .002f && T.wall[i] > H + 7), H + 3.5f, 0, 190, 0, .6f, 0, .5f, 1.1f); yield return Do("runoff", Find(i => T.verge[i] == 2 && T.wall[i] > H + 7), H + kw + 2.6f, 0, 130, .8f, 1, 0, .5f, .9f);
             yield return Do("wall", straight, T.wall[straight] - 1.6f, -5, 210, 0, 1, 0, .15f, .4f); int spark = Find(i => r.fx.Bump(i) > .6f && Mathf.Abs(T.k[i]) < .002f); foreach (var (n, back) in new[] { ("floor", 3), ("floor2", 1) }) yield return Do(n, T.W(spark - back), 0, 0, 318, 0, 1, 0, (back + .7f) * T.ds / 88); yield return Do("kerb", Find(i => T.kerb[i] == 1), H + .6f, 0, 170, 0, .4f, 0, .3f, .6f); InputSystem.RemoveDevice(pad); Restore(); Quit();
+        }
+        IEnumerator PitStop(string id, string wx, int gfx, bool hit)
+        {
+            Keep(); screen = InputSystem.AddDevice<Touchscreen>(); pad = InputSystem.AddDevice<Gamepad>(); var o = Store.Opt; o.laps = 3; o.mode = Mode.Rookie; o.gfx = gfx; o.rivals = 5; o.weather = wx; o.tyre = wx == "wet" ? "I" : "M"; o.steer = 0; o.cam = 0; o.ghost = 1; o.track = Content.I.TrackIndex(id); A.Drive(null); yield return Ready();
+            var s = A.race.sim; var show = s.Msg; s.Msg = (t, c, d) => { Debug.Log($"PW msg {s.raceT:0.0} {t}"); show(t, c, d); }; var bot = new Pilot(); bot.Find(s.T.line, s.V.x, s.V.z, true); bool drives = true, over = false; float Left() => s.T.L - s.Progress();
+            IEnumerator Bot()
+            {
+                while (!over)
+                {
+                    var g = new GamepadState(); if (drives && s.phase == Phase.Race && !s.InPit) { var q = bot.Drive(s.V, s.T.line, s.refVp, s.perf, Time.deltaTime, s.Shy(s.idx), 1 - Mathf.Sqrt(s.TyreGrip() / s.refGrip) + .03f); g.rightTrigger = q.thr; g.leftTrigger = q.brk; if (Mathf.Abs(q.steer) > .01f) g.leftStick = new Vector2(-Mathf.Sign(q.steer) * (.125f + .8f * (.1f + .9f * Mathf.Pow(Mathf.Abs(q.steer), 1 / 1.4f))), 0); }
+                    InputSystem.QueueStateEvent(pad, g); yield return null;
+                }
+            }
+            StartCoroutine(Bot()); while (s.phase == Phase.Grid) yield return null; Speed = 4; while (s.lap == 1 && Left() > 1100) yield return null; Speed = 1; yield return Tap("BOX"); Debug.Log($"PW pit called {s.boxReq}, {Left():0} m before the line"); yield return Shot("pit-1-called", 0);
+            while (s.BoxIn == null && s.lap == 1) yield return null; Debug.Log($"PW pit announced {s.BoxIn:0} m before the line"); yield return Shot("pit-2-near", .3f); yield return Tap("BOX " + s.boxReq); Debug.Log($"PW pit called off with one tap: {s.boxReq == null}"); yield return Shot("pit-3-off", 0);
+            yield return Tap("BOX"); if (hit) s.dmgL = .3f; Debug.Log($"PW pit called again {s.boxReq}, {Left():0} m before the line"); while (!s.InPit && s.lap == 1) yield return null; float t0 = s.raceT, w0 = s.stopT; drives = false; Down(1, "GAS"); yield return Shot("pit-4-stop", 1); yield return Shot("pit-5-coach", 2); while (s.stopT > 1.5f) yield return null; yield return Shot("pit-6-last", 0); while (s.InPit) yield return null; float stood = s.raceT - t0;
+            yield return Shot("pit-7-go", 1.2f); Debug.Log($"PW pit stood {stood:0.0} s of {w0:0.0}, then {s.car.v * 3.6f:0} km/h after 1.2 s with the finger on the gas, tyre {s.tyre}, wing {s.dmgL + s.dmgR:0.00}, stops {s.pits}, place {s.rivals.Position}"); Up(1); over = true; yield return null; InputSystem.RemoveDevice(pad); Restore(); Quit();
         }
         IEnumerator Ready() { while (A.race is not { ready: true } || A.race.hud == null) yield return null; }
         bool Has(string t) { bool f = false; A.safe.Query<Label>().ForEach(l => f |= l.text == t && l.worldBound.width > 0); return f; }

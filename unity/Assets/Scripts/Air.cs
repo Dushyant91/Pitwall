@@ -15,7 +15,7 @@ namespace Pitwall
         static readonly Dictionary<string, (string sky, float sun, float far, float exp)> Of = new()
         {
             ["aus"] = ("fair", 300, 3.4f, 1), ["chn"] = ("clouds", 228, 1.9f, 1), ["jpn"] = ("fair", 222, 3.2f, 1), ["mia"] = ("summer", 246, 3.4f, 1), ["can"] = ("clouds", 236, 3.2f, 1), ["mco"] = ("clear", 232, 3.4f, 1), ["esp"] = ("clear", 224, 2.6f, 1),
-            ["aut"] = ("summer", 238, 4.2f, 1), ["gbr"] = ("clouds", 226, 2.6f, 1), ["bel"] = ("coast", 240, 2.2f, 1), ["hun"] = ("clear", 230, 2.4f, 1), ["ned"] = ("coast", 246, 2.4f, 1), ["ita"] = ("fair", 228, 2.8f, 1), ["mad"] = ("clear", 236, 3, 1),
+            ["aut"] = ("summer", 238, 4.2f, 1), ["gbr"] = ("clouds", 226, 2.6f, 1), ["bel"] = ("coast", 240, 2.2f, 1), ["hun"] = ("clear", 230, 2.4f, 1), ["ned"] = ("coast", 246, 2.4f, 1), ["ita"] = ("fair", 228, 2.8f, 1), ["mad"] = ("clear", 236, 3, 1), ["por"] = ("clear", 238, 3.4f, 1), ["tur"] = ("fair", 226, 2.8f, 1),
             ["aze"] = ("summer", 240, 3.2f, 1), ["usa"] = ("fair", 220, 3.4f, 1), ["mex"] = ("summer", 214, 2.4f, 1), ["bra"] = ("clouds", 292, 2.6f, 1), ["abu"] = ("sunset", 262, 2.6f, .76f),
         };
         public static Light sun; static Material skyMat; static Skies all; static Texture2D env; static string envIs; static readonly int Flood = Shader.PropertyToID("_PWFlood");

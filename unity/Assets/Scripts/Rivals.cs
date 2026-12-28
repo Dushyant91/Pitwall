@@ -109,7 +109,7 @@ namespace Pitwall
         /// <summary>Your car against the others: two boxes of the same weight. They stop closing in and slide apart, and a knock off centre turns yours (in Easy and Rookie the car catches most of that).</summary>
         void Contacts(float dt)
         {
-            const float M = Vehicle.Mass, HL = LEN / 2, HW = WID / 2; var V = g.V; var c = g.car; float turn = g.easy ? .35f : g.rookie || g.ai ? .55f : 1, px = Sin(V.h), pz = Cos(V.h), y = You;
+            const float M = Vehicle.Mass, HL = LEN / 2, HW = WID / 2; var V = g.V; var c = g.car; float turn = g.ai ? .55f : g.easy ? Min(.2f, Aid.Knock) : g.rookie ? Aid.Knock : 1, px = Sin(V.h), pz = Cos(V.h), y = You;
             foreach (var r in cars)
             {
                 r.hitT = Max(0, r.hitT - dt); if (r.gone || Abs(Gap(y, r.s)) > LEN + 3) continue; var (rx, rz, rh) = Spot(r); float ux = Sin(rh), uz = Cos(rh), X = c.x - rx, Z = c.z - rz, deep = 99, nx = 0, nz = 0;
@@ -120,8 +120,8 @@ namespace Pitwall
                 float cx = 0, cz = 0; int count = 0;
                 void Corners(float ox, float oz, float fx, float fz, float qx, float qz, float gx, float gz) { for (int k = 0; k < 4; k++) { float a = k < 2 ? HL : -HL, b = k % 2 == 0 ? HW : -HW, x = ox + fx * a + fz * b, z = oz + fz * a - fx * b; if (Abs((x - qx) * gx + (z - qz) * gz) < HL + .02f && Abs((x - qx) * gz - (z - qz) * gx) < HW + .02f) { cx += x; cz += z; count++; } } }
                 Corners(c.x, c.z, px, pz, rx, rz, ux, uz); Corners(rx, rz, ux, uz, c.x, c.z, px, pz); if (count > 0) { cx /= count; cz /= count; } else { cx = (c.x + rx) / 2; cz = (c.z + rz) / 2; }
-                float f = (cx - V.x) * px + (cz - V.z) * pz, l = (cx - V.x) * pz - (cz - V.z) * px, nf = nx * px + nz * pz, nl = nx * pz - nz * px; var (vf, vl) = V.At(f, l); float hit = Max(0, (ux * nx + uz * nz) * r.v - (vf * nf + vl * nl)), arm = (f * nl - l * nf) * turn, j = 1.1f * hit / (2 / M + arm * arm / Vehicle.Iz);
-                V.Knock(f * turn, l * turn, j * nf, j * nl); int i = g.idx; float along = nx * T.tx[i] + nz * T.tz[i], side = nx * T.nx[i] + nz * T.nz[i], lim = T.halfW - 1.15f; r.v = Max(0, r.v - j / M * along); r.laneV = Clamp(r.laneV - j / M * side, -5, 5);
+                float f = (cx - V.x) * px + (cz - V.z) * pz, l = (cx - V.x) * pz - (cz - V.z) * px, nf = nx * px + nz * pz, nl = nx * pz - nz * px; var (vf, vl) = V.At(f, l); float hit = Max(0, (ux * nx + uz * nz) * r.v - (vf * nf + vl * nl)), arm = (f * nl - l * nf) * turn, j = 1.1f * (g.rookie && !g.ai ? Min(hit, Aid.Shove) : hit) / (2 / M + arm * arm / Vehicle.Iz);
+                g.lastHit = Max(g.lastHit, hit); if (Sim.Watch != null) g.touch = $"touching at {f:0.0} ahead {l:0.0} left, push {nf:0.0}/{nl:0.0}, deep {deep:0.00}, them {r.v * 3.6f:0}"; V.Knock(f * turn, l * turn, j * nf, j * nl); int i = g.idx; float along = nx * T.tx[i] + nz * T.tz[i], side = nx * T.nx[i] + nz * T.nz[i], lim = T.halfW - 1.15f; r.v = Max(0, r.v - j / M * along); r.laneV = Clamp(r.laneV - j / M * side, -5, 5);
                 g.Nudge(nx * deep / 2, nz * deep / 2); r.s -= deep / 2 * along; r.lat = Clamp(r.lat - deep / 2 * side, -lim, lim);
                 if (r.hitT == 0) { bool soft = hit < 2.5f, front = f > 2 && nf < -.5f; if (front && hit > 5) g.DamageWing(l < 0, Clamp((hit - 3) / 26, .08f, .8f)); g.shake = Max(g.shake, soft ? .2f : .5f); g.Buzz(soft ? 25 : 60, soft ? .25f : .5f); if (!soft) { g.Thud(); if (hit <= 5 || !front) g.Msg("CONTACT", U.Hex("#ff8a3d"), .7f); } }
                 r.hitT = .5f;

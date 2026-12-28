@@ -13,7 +13,7 @@ namespace Pitwall
     }
     [Serializable] public class TrackInfo
     {
-        public string id, gp, circuit, city, flag, rec, type, fact; public float len; public int laps, turns, first; public float[] pts, medals;
+        public bool sprint; public string date, id, gp, circuit, city, flag, rec, type, fact; public float len; public int laps, turns, first; public float[] pts, medals;
         public string Short => gp.EndsWith(" GP") ? gp.Substring(0, gp.Length - 3) : gp;
     }
     [Serializable] public class Part { public string id, name, basic, adv; public float x, y; }
@@ -38,7 +38,7 @@ namespace Pitwall
     public enum Mode { Easy, Rookie, Pro }
     [Serializable] public class Options
     {
-        public int track, team, laps = 3, rivals = 5, cam, ghost = 1, vibe = 1; public string tyre = "M", weather = "dry";
+        public string trackId = ""; public int track, team, laps = 3, rivals = 5, cam, ghost = 1, vibe = 1; public string tyre = "M", weather = "dry";
         public Mode mode = Mode.Easy; public int aids = 1;      // 0 off, 1 racing line, 2 line + brake markers
         public int steer;                                       // 0 buttons, 1 tilt, 2 slider
         public int gfx = 1;                                     // 0 battery saver, 1 balanced, 2 best
@@ -48,8 +48,10 @@ namespace Pitwall
     public static class Store
     {
         static Options opt;
-        public static Options Opt { get { if (opt == null) { opt = new Options(); JsonUtility.FromJsonOverwrite(PlayerPrefs.GetString("drive", "{}"), opt); opt.track = Mathf.Clamp(opt.track, 0, Content.I.tracks.Length - 1); opt.team = Mathf.Clamp(opt.team, 0, Content.I.teams.Length - 1); } return opt; } }
-        public static void SaveOpt() { PlayerPrefs.SetString("drive", JsonUtility.ToJson(Opt)); PlayerPrefs.Save(); }
+        /// <summary>saves from before the 2027 calendar only kept the circuit's place in the list of 2026</summary>
+        static readonly string[] Rounds2026 = { "aus", "chn", "jpn", "bhr", "sau", "mia", "can", "mco", "esp", "aut", "gbr", "bel", "hun", "ned", "ita", "mad", "aze", "sgp", "usa", "mex", "bra", "lvg", "qat", "abu" };
+        public static Options Opt { get { if (opt == null) { opt = new Options(); JsonUtility.FromJsonOverwrite(PlayerPrefs.GetString("drive", "{}"), opt); opt.track = Mathf.Max(0, Content.I.TrackIndex(opt.trackId != "" ? opt.trackId : PlayerPrefs.HasKey("drive") ? Rounds2026[Mathf.Clamp(opt.track, 0, 23)] : "")); opt.team = Mathf.Clamp(opt.team, 0, Content.I.teams.Length - 1); } return opt; } }
+        public static void SaveOpt() { Opt.trackId = Content.I.tracks[Opt.track].id; PlayerPrefs.SetString("drive", JsonUtility.ToJson(Opt)); PlayerPrefs.Save(); }
         public static float Best(string id) => PlayerPrefs.GetFloat("best2-" + id, 0);       // 2: the full-size circuits. Times on the first, shorter ones do not compare
         public static void SetBest(string id, float t) { PlayerPrefs.SetFloat("best2-" + id, t); PlayerPrefs.Save(); }
         /// <summary>best medal won: 0 gold, 1 silver, 2 bronze, -1 none</summary>

@@ -5,6 +5,7 @@ No sponsor logos: only team names, driver names and numbers in the app's own fon
 import sys, os, pickle, numpy as np, cv2
 from PIL import Image, ImageDraw, ImageFont
 from scipy import ndimage
+from logo import lettering
 N = 2048; EDGE = .0011; W = 'Tools/work/car/'; OUT = 'Assets/Resources/car/paint/'; FONT = 'Assets/Resources/fonts/'
 NOSE, POD, COVER, FWING, RWING, PILLAR, MIRROR, HALO, HELMET, SUIT, GLOVE, ARM = range(12)
 
@@ -114,10 +115,10 @@ def paint(id, lod):
     g = c.k == GLOVE; c.fill(g, S0, .22); c.fill(g * soft(z - .632 + .004), '#17181b', .15); c.fill(g * soft(.545 - z), S1, .22); c.fill(c.k == ARM, S0, .26); c.fill((c.k == ARM) * soft(.012 - np.abs(z - .20)), S1, .26); c.fill((c.k == ARM) * soft(.004 - np.abs(z - .218)), '#ffffff', .26)
     c.fill((c.k == COVER) * (y > 1.0) * (z > -.30) * (z < -.10), '#0d0d0f', .5)            # the camera on top
     # lettering
-    tm = T(team); wide = tm.shape[1] / tm.shape[0]; at, tall = {'haas': (-.50, .385), 'audi': (-.47, .385), 'cadillac': (-.62, .375)}.get(id, (-.02, .435)); c.fill(c.flank(tm, at, tall, (POD,), w=min(1.05, (.135 if at > -.1 else .115) * wide)), name, .9); c.fill(c.flank(number, -.80, .665, (COVER,), h=.150), ink, .9); c.fill(c.flank(T(driver), -.11, .675, (NOSE,), h=.040), name, .9)
-    c.fill(c.tail(tm, 0, .934, (RWING,), w=min(.90, .082 * wide * 1.35), h=.082), wt, .9); c.fill(c.lid(number, 0, 1.92, (NOSE,), w=min(.17, .11 * number.shape[1] / number.shape[0])), nose, .9); pw = T('PITWALL', font='Titillium-Bold')
-    for x in (-.60, .60): c.fill(c.lid(pw, x, 2.548, (FWING,), w=.40), '#ffffff' if id not in ('mercedes', 'rb', 'haas', 'audi', 'cadillac') else '#15161a', .9)
-    c.fill(c.flank(pw, -2.09, .70, (RWING,), w=.22), wt if id != 'mclaren' else '#101114', .9)
+    logo = np.pad(sum(lettering(240)), 6); tm = logo if id == 'pitwall' else T(team); wide = tm.shape[1] / tm.shape[0]; at, tall = {'haas': (-.50, .385), 'audi': (-.47, .385), 'cadillac': (-.62, .375)}.get(id, (-.02, .435)); c.fill(c.flank(tm, at, tall, (POD,), w=min(1.05, (.135 if at > -.1 else .115) * wide)), name, .9); c.fill(c.flank(number, -.80, .665, (COVER,), h=.150), ink, .9); c.fill(c.flank(T(driver), -.11, .675, (NOSE,), h=.040), name, .9)
+    c.fill(c.tail(tm, 0, .934, (RWING,), w=min(.90, .082 * wide * 1.35), h=.082), wt, .9); c.fill(c.lid(number, 0, 1.92, (NOSE,), w=min(.17, .11 * number.shape[1] / number.shape[0])), nose, .9)
+    for x in (-.60, .60): c.fill(c.lid(logo, x, 2.548, (FWING,), w=.44), '#ffffff' if id not in ('mercedes', 'rb', 'haas', 'audi', 'cadillac') else '#15161a', .9)
+    c.fill(c.flank(logo, -2.09, .70, (RWING,), w=.24), wt if id != 'mclaren' else '#101114', .9)
     c.save(id + (str(lod) if lod else ''))
 
 if __name__ == '__main__':

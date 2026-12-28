@@ -193,6 +193,26 @@ const ENV = {
     houses: [{ zone: { side: 'N', d: [60, 380], lat: 380 }, n: 300, style: 'dutch' }],
     fill: { style: 'modern', zone: { side: 'NW', d: [40, 160], lat: 220 }, n: 12, h: [15, 27] },        // seafront apartment blocks
   },
+  /* Portimão — rolling, dry Algarve hills: umbrella pines, scrub, a few white houses, the Monchique range to the north */
+  por: { sky: 'clear', ground: 'dry',
+    terrain: [{ type: 'hills', h: 85, gap: 110, biome: 'dry' }, { type: 'ridge', h: 420, gap: 1700, side: 'N', biome: 'forest' }],
+    trees: ['umbrella', 140],
+    forest: [{ zone: { ring: [50, 500] }, n: 520, kind: 'umbrella', clumps: true }, { zone: { ring: [200, 1400] }, n: 900, kind: 'umbrella', onHills: true }, { zone: { ring: [30, 520] }, n: 1500, kind: 'shrub', clumps: true }],
+    fields: { palette: 'es', zone: { ring: [160, 700] }, cell: [90, 60], hedge: false },
+    houses: [{ zone: { side: 'S', d: [260, 760], lat: 700 }, n: 120, style: 'spain', scatter: true }, { zone: { ring: [180, 800] }, n: 50, style: 'spain', scatter: true }],
+    lots: [{ at: { at: 0, along: 40, stand: 140 }, w: 180, d: 100 }],
+  },
+  /* Istanbul Park — green hills and woods on the Asian side; new suburbs and towers beyond, no Bosphorus */
+  tur: { sky: 'hazy', ground: 'grass',
+    terrain: [{ type: 'hills', h: 80, gap: 130, biome: 'meadow' }],
+    trees: ['broad', 160],
+    woods: [{ ring: [60, 600], cover: .3, n: 2400, kinds: ['broad', 'pine'], floor: 0x44672f }],
+    forest: [{ zone: { ring: [200, 1400] }, n: 1100, kind: 'pine', onHills: true, cover: .4 }],
+    fields: { palette: 'hu', zone: { ring: [90, 500] }, cell: [90, 60] },
+    houses: [{ zone: { side: 'S', d: [320, 800], lat: 700 }, n: 260, style: 'spain' }],
+    lots: [{ at: { at: 0, along: 40, stand: 140 }, w: 190, d: 110 }],
+    sky_line: { style: 'modern', zone: { side: 'SW', d: [900, 1250], lat: 600 }, n: 60, h: [30, 110] },
+  },
   /* 15 Monza — inside the historic Parco di Monza: mature woodland, avenues, villa, old banking */
   ita: { sky: 'clear', ground: 'park',
     water: [{ type: 'channel', path: [{ side: 'N', d: 300, lat: 380 }, { at: 9, off: 140 }, { at: 10, off: 160 }, { side: 'S', d: 400, lat: 300 }], w: 14, edge: 'bank' }],   // the Lambro
@@ -250,7 +270,7 @@ const ENV = {
     sports: { zone: { ring: [50, 200] }, n: 8 },
     houses: [{ zone: { ring: [200, 950] }, n: 6500, style: 'mexico', even: true }],
     fill: { style: 'mixed', zone: { ring: [300, 1100] }, n: 160, h: [18, 60] },
-    landmarks: [['foroSol', { from: 7, to: 9 }], ['peak', { side: 'SE', d: 2100 }]],
+    landmarks: [['foroSol', [{ front: [[13.2, 20.3], [7.6, 20], [6.8, 22.4]] }, { front: [[4.5, 24.2], [4.3, 27.4], [11.5, 29.25]], roof: .5 }]], ['peak', { side: 'SE', d: 2100 }]],   // the bank inside the lap, then the one outside
   },
   /* 21 Interlagos — dense southern district of São Paulo, green slopes, Guarapiranga Reservoir nearby */
   bra: { sky: 'hazy', ground: 'grass',
@@ -1785,8 +1805,11 @@ vEmissiveMapUv = bUv;
       for (let k = 0; k < 260 && list.length < 120; k++) {
         const x = inX + rnd(-110, 110), z = inZ + rnd(-110, 110), w = rnd(9, 16), d = rnd(9, 16);
         if (distTrack(x, z, 60) < G.wallOffA[ci] + 12 + Math.max(w, d) * .6 || reserved(x, z, Math.max(w, d) * .55) || isWater(x, z, 6)) continue;
-        const y = hAt(x, z);   // the old town climbs a hill
-        reserve(x, z, Math.max(w, d) * .55); list.push([x, z, w, d, rnd(6, 12), mid[2] + rnd(-.1, .1), y - (y > 0 ? 2 : 0)]);
+        const y = hAt(x, z), h = rnd(6, 12), ry = mid[2] + rnd(-.1, .1), co = Math.cos(ry), si = Math.sin(ry);   // the old town climbs a hill
+        // on a slope the walls go down to the lowest corner, and the roof stays clear of the ground at the highest one
+        const C = [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([i, j]) => hAt(x + (i * w * co + j * d * si) / 2, z + (j * d * co - i * w * si) / 2)), hi = Math.max(y, ...C);
+        const by = hi > 0 ? Math.min(y, ...C) - 2 : 0, top = Math.max(y - (y > 0 ? 2 : 0) + h, hi > 0 ? hi + 2.5 : 0);
+        reserve(x, z, Math.max(w, d) * .55); list.push([x, z, w, d, top - by, ry, by]);
       }
       blocks(list, 'stone', false);
       // the Maiden Tower near the sea end of the old town
@@ -1795,35 +1818,77 @@ vEmissiveMapUv = bUv;
       const bt = new T.Mesh(new T.BoxGeometry(6, 20, 10), std(0xbfa274, { roughness: 1 })); bt.position.set(mx + 9, 10, mz); sc.add(bt);
       reserve(mx, mz, 14);
     },
-    /* Mexico City: the track runs through the Foro Sol baseball stadium — stands on both sides */
-    foroSol(o) {
-      const a = anchorIdx(o.from), b = anchorIdx(o.to), len = wrap(b - a);
+    /* Mexico City: the track runs through the Foro Sol stadium, between two banks of stands that each bend round a corner and look onto the ground between them.
+       front: the lowest row of a bank as end, corner, end on the circuit map (0 to 100, like the outline), with the track on its left; after the footprints by the
+       OpenStreetMap contributors. The bank inside the lap stands about 35 m (at full size) further in than the real one: the run-off is wider here, and a replay camera has to see past it.
+       roof: the share of the bank that is covered, counted from its first end */
+    foroSol(banks) {
       const crowd = crowdTex(['#e10600', '#ffffff', '#00843d', '#ffd400', '#3671c6', '#f28a2e', '#00a859']);
       const crowdM = new T.MeshStandardMaterial({ map: crowd, roughness: 1, side: T.DoubleSide }), conc = std(0xa8a8ae, { roughness: .95, side: T.DoubleSide });
-      [1, -1].forEach(side => {
-        const pos = [], uv = [], cpos = [];
-        for (let d = 0; d < len; d += 2) {
-          const i = wrap(a + d), j = wrap(a + d + 2), sgn = outSign(i) * side;
-          for (let t = 0; t < 14; t++) {
-            const o0 = G.wallOffA[i] + 4 + t * 3, o1 = o0 + 3, y0 = 1 + t * 1.7, y1 = y0 + 1.7;
-            const P = (k, o, y) => [px[k] + nx[k] * sgn * o, y, pz[k] + nz[k] * sgn * o];
-            const okI = !G.nearTrack(...[px[i] + nx[i] * sgn * o1, pz[i] + nz[i] * sgn * o1], G.wallOffA[i] - 2, i, 40);
-            if (!okI) break;
-            const A = P(i, o0, y0), B = P(j, o0, y0), C = P(i, o0, y1), D = P(j, o0, y1), E = P(i, o1, y1), F = P(j, o1, y1);
-            cpos.push(...A, ...B, ...C, ...C, ...B, ...D);   // riser: fans
-            pos.push(...C, ...D, ...E, ...E, ...D, ...F);    // tread
-            const u0 = d * G.ds / 40 + t * .37, u1 = (d + 2) * G.ds / 40 + t * .37; uv.push(u0, 0, u1, 0, u0, 1, u0, 1, u1, 0, u1, 1);
-            if (t === 0) reserve((A[0] + B[0]) / 2, (A[2] + B[2]) / 2, 3);
+      const green = std(0x3c7a5c, { roughness: .9, side: T.DoubleSide }), white = std(0xeceef0, { side: T.DoubleSide }), steel = std(0x8f9296);
+      const ceil = std(0xd4d7dc, { roughness: .9, side: T.DoubleSide, emissive: 0xb9bec6, emissiveIntensity: .3 });   // underside of the roof: lit by the seats below, not green from the grass
+      const frame = new T.MeshStandardMaterial({ roughness: .95, side: T.DoubleSide, map: tex(256, 64, (c, w, h) => {   // one floor of the outside, 16 x 4 m: concrete frames and open walkways with a parapet
+        [['#b2b2b8', 0, 64], ['#4b4f57', 9, 34], ['#5f636b', 19, 24], ['#c4c6ca', 43, 3], ['#9b9ca2', 46, 18]].forEach(([col, y, d]) => { c.fillStyle = col; c.fillRect(0, y, w, d); });
+        for (const x of [0, w / 2]) { c.fillStyle = '#b9b9bf'; c.fillRect(x, 0, 13, h); c.fillStyle = '#7f8087'; c.fillRect(x + 13, 0, 4, h); }
+      }) });
+      const parts = new Map(), ground = [], posts = [];
+      const free = p => !G.nearTrack(p[0], p[2], G.wallOff + S * .55);                           // 5 m behind every barrier; 8 m at full size, where the app has fans standing on the grass
+      const P = ([x, z, h], d, y = 0) => [x - Math.sin(h) * d, y, z + Math.cos(h) * d], dist = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);   // a point d metres up the bank, seen from column [x, z, heading]
+      const face = (m, a, b, c, d, uv) => {                                                      // four corners: a to b along, a to c up
+        if (!parts.has(m)) parts.set(m, { p: [], u: [] });
+        const o = parts.get(m); o.p.push(...a, ...b, ...c, ...c, ...b, ...d); if (uv) { const [u0, u1, v0, v1] = uv; o.u.push(u0, v0, u1, v0, u0, v1, u0, v1, u1, v0, u1, v1); }
+      };
+      const strip = (m, a, b, d0, y0, d1, y1, uv) => face(m, P(b, d0, y0), P(a, d0, y0), P(b, d1, y1), P(a, d1, y1), uv);   // looks at the track or up; with a and b swapped outwards or down
+      banks.forEach(({ front, roof = 0 }) => {
+        const [A, B, C] = front.map(([x, y]) => [(x - 50) * S, (y - 50) * S]), h0 = Math.atan2(B[1] - A[1], B[0] - A[0]), h1 = Math.atan2(C[1] - B[1], C[0] - B[0]), bend = Math.atan2(Math.sin(h1 - h0), Math.cos(h1 - h0));
+        // 12 rows as in the real stadium, or as many as there is room for in the corner, with 6 m of open ground behind it so that a replay camera there still sees the cars. A row is 3 m deep and 1.7 m high
+        let rows = 12; const fits = c => { for (let d = 0; d <= rows * 3 + 3; d += 3) if (!free(P(c, d))) return false; return true; };
+        const mid = [...B, h0 + bend / 2]; while (rows > 5 && !(fits(mid) && free(P(mid, rows * 3 + 6)))) rows--;
+        const D = rows * 3, top = 1 + rows * 1.7, H = top + 1.1, floor = Math.round(H / 4) / H;
+        // from the stairs in the corner to both ends, blocks of seats with stairs between them, as far as there is room. A step: its two columns, and whether it is stairs
+        const arm = (e, end) => {
+          const h = h0 + bend / 2, out = []; let at = [B[0] + Math.cos(h) * .75 * e, B[1] + Math.sin(h) * .75 * e, h], len = 0, k = 0; const first = at;
+          const go = (l, turn, stairs) => {
+            const a = at[2] + turn / 2, c = [at[0] + Math.cos(a) * l * e, at[1] + Math.sin(a) * l * e, a + turn / 2]; if (!fits(c)) return false;
+            out.push(e > 0 ? [at, c, stairs] : [c, at, stairs]); at = c; len += l; return true;
+          };
+          while (k < 5 && go(.5, e * bend / 10)) k++;
+          if (k === 5) for (const L = Math.hypot(end[0] - B[0], end[1] - B[1]); len < L && (k % 4 === 1 ? go(1.5, 0, true) : go(6, 0) || go(3, 0)); k++);
+          if (out.length && out[out.length - 1][2]) out.pop();
+          return [first, out];
+        };
+        const [m0, left] = arm(-1, A), [m1, right] = arm(1, C), steps = [...left.reverse(), [m0, m1, true], ...right], n = steps.length, run = new Array(rows + 1).fill(0);
+        const roofed = Math.round(n * roof), r0 = D * .45, r1 = D + 3, yf = top + 7.5, yb = top + 4.5, back = [];
+        steps.forEach(([a, b, stairs], k) => {
+          strip(green, a, b, 0, 0, 0, 1);
+          for (let t = 0; t < rows; t++) {
+            const d0 = t * 3, d1 = d0 + 3, y0 = 1 + t * 1.7, y1 = y0 + 1.7, u = run[t] / 40 + t * .37; run[t] += dist(P(a, d0), P(b, d0));
+            if (stairs) { strip(conc, a, b, d0, y0, d1, y1); parts.get(conc).p.push(...P(a, d0, y0), ...P(a, d0, y1), ...P(a, d1, y1), ...P(b, d0, y0), ...P(b, d1, y1), ...P(b, d0, y1)); continue; }
+            if (t === rows >> 1) strip(conc, a, b, d0, y0, d0, y1); else strip(crowdM, a, b, d0, y0, d0, y1, [run[t] / 40 + t * .37, u, 0, 1]);   // halfway up a walkway in place of a row of fans
+            strip(conc, a, b, d0, y1, d1, y1);
           }
-        }
-        const mk = (p, m, withUv) => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); if (withUv) g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.computeVertexNormals(); const me = new T.Mesh(g, m); me.castShadow = me.receiveShadow = true; sc.add(me); };
-        mk(cpos, crowdM, true); mk(pos, conc, false);
-        for (let d = 0; d < len; d += 4) { const i = wrap(a + d), sgn = outSign(i) * side; reserve(px[i] + nx[i] * sgn * (G.wallOffA[i] + 25), pz[i] + nz[i] * sgn * (G.wallOffA[i] + 25), 22); }
+          strip(green, a, b, D, top, D + 1.5, top); strip(green, a, b, D + 1.5, top, D + 1.5, H); strip(green, a, b, D + 1.5, H, D + 1.8, H);   // walkway along the top, then the outside wall
+          const u = run[rows] / 16; back.push([a, run[rows]]); run[rows] += dist(P(a, D), P(b, D)); strip(frame, b, a, D + 1.8, 0, D + 1.8, H, [u, run[rows] / 16, 0, H * floor]);
+          for (const [c, here, e] of [[a, k === 0, 0], [b, k === n - 1, 1]]) if (here) for (let t = 0; t <= rows; t++) {   // the two ends
+            const d = [t * 3, t < rows ? t * 3 + 3 : D + 1.8], y = t < rows ? 2.7 + t * 1.7 : H; face(frame, P(c, d[e]), P(c, d[1 - e]), P(c, d[e], y), P(c, d[1 - e], y), [d[e] / 16, d[1 - e] / 16, 0, y * floor]);
+          }
+          if (k < roofed) {
+            strip(white, a, b, r0, yf, r1, yb); strip(ceil, b, a, r0, yf - .6, r1, yb - .6); strip(white, a, b, r0, yf - .6, r0, yf); strip(white, b, a, r1, yb - .6, r1, yb);
+            for (const [c, here, e] of [[a, k === 0, 0], [b, k === roofed - 1, 1]]) if (here) { const f = [[r0, yf], [r1, yb]], [p, q] = [f[e], f[1 - e]]; face(white, P(c, p[0], p[1] - .6), P(c, q[0], q[1] - .6), P(c, ...p), P(c, ...q)); }
+            if (k % 2 === 0) posts.push([...P(a, D + 2.3), yb]);
+          }
+          for (const c of k < n - 1 ? [a] : [a, b]) for (let d = D + 6; d > -60 && (d >= 0 || free(P(c, d))); d -= 6) { const [x, , z] = P(c, d); ground.push([x, z]); reserve(x, z, 6); }   // no trees or houses here, nor between the bank and the track
+        });
+        // three light towers behind the back wall, their heads turned to the track
+        [.06, .5, .94].forEach(f => {
+          const [c] = back.filter(([c]) => free(P(c, D + 5))).sort((p, q) => Math.abs(p[1] - f * run[rows]) - Math.abs(q[1] - f * run[rows]))[0] || []; if (!c) return;
+          const [x, , z] = P(c, D + 5), t = new T.Mesh(new T.CylinderGeometry(.8, 1.2, 48, 6), steel), hd = new T.Mesh(new T.BoxGeometry(8, 4, 1.5), glow(0xfff4dd, 1.5)); t.position.set(x, 24, z); hd.position.set(x, 49, z); hd.rotation.y = -c[2]; sc.add(t, hd);
+        });
       });
-      // light towers around the bowl
-      const mid = wrap(a + (len >> 1));
-      for (let k = 0; k < 6; k++) { const i = wrap(a + Math.round(k / 5 * len)), sgn = outSign(i) * (k % 2 ? 1 : -1), o = G.wallOffA[i] + 50; const t = new T.Mesh(new T.CylinderGeometry(.8, 1.2, 48, 6), std(0x8f9296)); t.position.set(px[i] + nx[i] * sgn * o, 24, pz[i] + nz[i] * sgn * o); sc.add(t); const hd = new T.Mesh(new T.BoxGeometry(8, 4, 1.5), glow(0xfff4dd, 1.5)); hd.position.set(t.position.x, 49, t.position.z); sc.add(hd); }
-      void mid;
+      parts.forEach(({ p, u }, m) => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); if (u.length) g.setAttribute('uv', new T.Float32BufferAttribute(u, 2)); g.computeVertexNormals(); const o = new T.Mesh(g, m); o.castShadow = o.receiveShadow = true; sc.add(o); });
+      if (posts.length) { const o = new T.InstancedMesh(new T.BoxGeometry(.6, 1, .6), steel, posts.length); posts.forEach(([x, , z, y], k) => { m4.compose(v3.set(x, y / 2, z), q.identity(), s3.set(1, y, 1)); o.setMatrixAt(k, m4); }); o.castShadow = true; sc.add(o); }
+      // the site's own grandstands (radius 17 in G.built, the pits have 13) give way where they would stand inside the stadium
+      (G.built || []).forEach(([x, z, r]) => { if (r === 17 && ground.some(p => Math.hypot(p[0] - x, p[1] - z) < r)) { const g = sc.children.find(o => o.isGroup && Math.hypot(o.position.x - x, o.position.z - z) < 7); if (g) sc.remove(g); } });
     },
     /* Mexico: a snow-capped volcano on the far horizon of the Valley of Mexico */
     peak(p) {

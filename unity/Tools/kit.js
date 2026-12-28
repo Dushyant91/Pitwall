@@ -39,7 +39,7 @@ export function kit(G, T) {
   const stands = G.pwStands || [], pit = G.pwPit, busy = i => stands.some(([s]) => cd(s, i) < 9) || (pit && cd(pit[0], i) < pit[1] / ds / 2 + 12);
   const out = [new Int8Array(N), new Int8Array(N)];           // 1: a car that runs wide ends up here
   for (let i = 0; i < N; i++) for (let j = -26; j <= 7; j++) { const c = k[W(i - j)]; if (Math.abs(c) > 1 / 130 && j >= -4) out[c > 0 ? 1 : 0][i] = 1; }
-  const type = (i, si) => street || narrow(i) || busy(i) ? 'conc' : out[si][i] ? 'tec' : 'armco', PAINT = { gbr: [0x0d2f7a, 0xe9e9e6], bra: [0xe8c51c, 0x0d6b3c], ita: [0xc2141b, 0xe9e9e6], aut: [0xc2141b, 0xe9e9e6], ned: [0xe06a10, 0xe9e9e6], mex: [0x0d6b3c, 0xe9e9e6], usa: [0xc2141b, 0x16336e], abu: [0x1b6fae, 0xe9e9e6], hun: [0xc2141b, 0xe9e9e6] }[G.track.id] || [0xc2141b, 0xe9e9e6], pl = PAINT.map(lin), blue = lin(0x27415f), grey = lin(0xa9adb2);
+  const type = (i, si) => street || narrow(i) || busy(i) ? 'conc' : out[si][i] ? 'tec' : 'armco', PAINT = { gbr: [0x0d2f7a, 0xe9e9e6], bra: [0xe8c51c, 0x0d6b3c], ita: [0xc2141b, 0xe9e9e6], aut: [0xc2141b, 0xe9e9e6], ned: [0xe06a10, 0xe9e9e6], mex: [0x0d6b3c, 0xe9e9e6], usa: [0xc2141b, 0x16336e], abu: [0x1b6fae, 0xe9e9e6], hun: [0xc2141b, 0xe9e9e6], por: [0x0d6b3c, 0xc2141b], tur: [0xc2141b, 0xe9e9e6] }[G.track.id] || [0xc2141b, 0xe9e9e6], pl = PAINT.map(lin), blue = lin(0x27415f), grey = lin(0xa9adb2);
   const F = [new Uint8Array(N), new Uint8Array(N)], gate = (i, si) => { let any = false; for (let d = -2; d <= 2; d++) any = any || !!G.wallGap[si][W(i + d)]; return any; };
   [1, -1].forEach((sg, si) => {
     const off = i => G.wo(i, sg);

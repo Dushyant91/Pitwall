@@ -16,8 +16,8 @@ static class Bench
 
     static void Main(string[] a)
     {
-        System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.InvariantCulture; string what = a.Length > 0 ? a[0] : "all", dir = Path.GetDirectoryName(typeof(Bench).Assembly.Location);
-        if (what is "all" or "line") Straight(); if (what is "all" or "turn") Skidpad(); if (what is "all" or "step") StepSteer(); if (what is "all" or "slide") Slides(); if (what is "all" or "mash") Mash(); if (what is "all" or "thumb") Thumbs();
+        System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.InvariantCulture; if (Environment.GetEnvironmentVariable("FEEL") is { } feel) { var q = feel.Split('/').Select(float.Parse).ToArray(); (Aid.Hold, Aid.Rate, Aid.Soft, Aid.Bite, Vehicle.Press) = (q[0], q[1], q[2], q[3], q[4]); } string what = a.Length > 0 ? a[0] : "all", dir = Path.GetDirectoryName(typeof(Bench).Assembly.Location);
+        if (what is "all" or "line") Straight(); if (what is "all" or "turn") Skidpad(); if (what is "all" or "step") StepSteer(); if (what is "all" or "slide") Slides(); if (what is "all" or "mash") Mash(); if (what is "all" or "thumb") Thumbs(); if (what is "all" or "arrow") Arrows();
         if (what == "trace") Trace(Load(Lines).First(q => q.id == a[1]), a.Length > 2 ? float.Parse(a[2]) : 20);
         if (what == "near") { var c = Load(Lines).First(q => q.id == a[1]); float w = c.halfW - .75f; var L = new RaceLine(c.px, c.pz, c.nx, c.nz, _ => (-w, w)); int m = int.Parse(a[2]) / 3; for (int i = m - 14; i <= m + 14; i++) { int p = i - 1, q = i + 1; float h0 = Atan2(c.px[i] - c.px[p], c.pz[i] - c.pz[p]), h1 = Atan2(c.px[q] - c.px[i], c.pz[q] - c.pz[i]); Console.WriteLine($"{i} mid ({c.px[i]:0.00},{c.pz[i]:0.00}) bend {(h1 - h0) / 3:0.0000} off {L.off[i]:0.00} line bend {L.k[i]:0.0000} step {L.len[i]:0.00}"); } }
         if (what == "ideal") foreach (var c in Load(Lines)) { if (a.Length > 1 && !a[1].Split(',').Contains(c.id)) continue; float w = c.halfW - .75f; var L = new RaceLine(c.px, c.pz, c.nx, c.nz, _ => (-w, w)); var (lv, air) = Wings[c.id]; var car = Car("pro", lv); car.Setup(lv, air); var v = L.Speeds(new Perf(car, 1, 1)); var lows = Enumerable.Range(0, c.N).Where(i => { for (int q = -14; q <= 14; q++) if (v[(i + q + c.N) % c.N] < v[i]) return false; return v[i] < 80; }).Select(i => $"{v[i] * 3.6f:0}"); Console.WriteLine($"{c.id} {L.Time(v):0.0} {string.Join(" ", lows)}"); }
@@ -39,7 +39,7 @@ static class Bench
             }
         if (what == "tune4") foreach (var (tc, esc, calm) in new[] { (1.6f, .7f, .12f), (1.8f, .5f, .12f), (2f, .35f, .12f), (2.2f, .35f, .12f), (2.2f, .25f, .12f), (2.4f, .2f, .12f) })
             {
-                var o = $"rookie buttons tc {tc:0.0} esc {esc:0.00} "; foreach (var act in new[] { "holds on", "lets go", "brakes" }) { o += "| " + act; foreach (var kmh in new[] { 60f, 90f, 130f, 180f }) { var c = Car("rookie"); (c.tc, c.esc, c.calm) = (tc, esc, calm); var (most, held, late, spun) = Thumb(c, kmh, act); o += $" {(spun ? "SPUN" : $"{most * 57.3f:0}/{late * 57.3f:0}")}"; } }
+                var o = $"rookie buttons tc {tc:0.0} esc {esc:0.00} "; foreach (var act in new[] { "holds on", "lets go", "brakes" }) { o += "| " + act; foreach (var kmh in new[] { 60f, 90f, 130f, 180f }) { var c = Car("rookie"); (c.tc, c.esc, c.calm) = (tc, esc, calm); var (most, held, late, spun) = Thumb(c, true, kmh, act); o += $" {(spun ? "SPUN" : $"{most * 57.3f:0}/{late * 57.3f:0}")}"; } }
                 Console.WriteLine(o);
             }
         if (what == "tune") foreach (var tc in new[] { 1.35f, 1.8f, 2.4f, 3.2f }) foreach (var calm in new[] { .03f, .06f, .09f })
@@ -51,7 +51,7 @@ static class Bench
         if (what is "all" or "laps") Laps(Load(Lines), a.Length > 1 ? a[1] : "");
     }
     static string Lines => Environment.GetEnvironmentVariable("PW_LINES") ?? "Tools/bench/lines.json";
-    static Vehicle Car(string mode, float level = .6f) { var c = new Vehicle(); c.Setup(level, 1); Aid.Set(c, mode); return c; }
+    static Vehicle Car(string mode, float level = .6f) { var c = new Vehicle(); c.Setup(level, 1); Aid.Set(c, mode); if (mode != "pro") c.bite = Aid.Bite; return c; }
     static void Run(Vehicle c, float s, Func<float, Pedals> f, Action<float> see = null) { for (float t = 0; t < s; t += DT) { c.Step(f(t), DT); see?.Invoke(t); } }
 
     static void Straight()
@@ -63,7 +63,7 @@ static class Bench
         }
         foreach (var mode in new[] { "pro", "rookie" }) foreach (var v0 in new[] { 330f, 200f, 100f })
         {
-            var c = Car(mode); c.u = v0 / 3.6f; foreach (int i in new[] { 0, 1, 2, 3 }) c.W[i].w = c.u / c.W[i].r; Run(c, .3f, t => new Pedals { thr = .5f }); float z0 = c.z, v1 = c.u, g = 0, lockT = 0, T = 0; Run(c, 8, t => new Pedals { brk = 1 }, t => { g = Max(g, -c.ax); if (c.u > .5f) T = t; if (c.lockF > .1f && c.u > 3) lockT += DT; });
+            var c = Car(mode); c.buttons = true; c.u = v0 / 3.6f; foreach (int i in new[] { 0, 1, 2, 3 }) c.W[i].w = c.u / c.W[i].r; Run(c, .3f, t => new Pedals { thr = .5f }); float z0 = c.z, v1 = c.u, g = 0, lockT = 0, T = 0; Run(c, 8, t => new Pedals { brk = 1 }, t => { g = Max(g, -c.ax); if (c.u > .5f) T = t; if (c.lockF > .1f && c.u > 3) lockT += DT; });
             Console.WriteLine($"{mode,-6} brake {v1 * 3.6f:0}-0 in {T:0.00} s, {c.z - z0:0} m, peak {g / 9.81f:0.0} g, front lock {lockT:0.00} s, charged {c.soc:0.00}");
         }
     }
@@ -103,16 +103,46 @@ static class Bench
     {
         foreach (var mode in new[] { "pro", "rookie", "easy" }) foreach (var kmh in new[] { 60f, 90f, 130f, 180f, 240f }) foreach (var act in new[] { "holds on", "lets go", "steers back", "brakes" })
         {
-            var c = Car(mode); var (most, held, late, spun) = Thumb(c, kmh, act); Console.WriteLine($"{mode,-6} {kmh,3} km/h arrow and gas, {act,-11}: slides for {held:0.0} s, most {most * 57.3f:0} deg, at the end {late * 57.3f:0} deg, {(spun ? "SPUN" : "kept it")}, ends {c.Speed * 3.6f:0} km/h");
+            var c = Car(mode); var (most, held, late, spun) = Thumb(c, mode != "pro", kmh, act); Console.WriteLine($"{mode,-6} {kmh,3} km/h arrow and gas, {act,-11}: slides for {held:0.0} s, most {most * 57.3f:0} deg, at the end {late * 57.3f:0} deg, {(spun ? "SPUN" : "kept it")}, ends {c.Speed * 3.6f:0} km/h");
         }
     }
-    static (float, float, float, bool) Thumb(Vehicle c, float kmh, string act)
+    /// <summary>What an arrow button does on a straight road, 14 m wide, with the help of each mode: how soon the car moves over when the arrow is held, and where a short tap leaves it.</summary>
+    static void Arrows()
+    {
+        foreach (var (mode, share) in new[] { ("easy", 1), ("rookie", Aid.Help), ("pro", 0) })
+        {
+            foreach (var kmh in new[] { 100f, 200f, 290f })
+            {
+                (float m1, float m3, float end, float side, float g) Go(float press)
+                {
+                    var c = Rolling(kmh, mode); float hand = 0, st = 0, lat = 0, m1 = -1, m3 = -1, most = 0, h0 = c.h - c.Beta; bool let = false;
+                    Run(c, 3, t =>
+                    {
+                        if (t >= press || press > 1 && lat <= -3) let = true; float v = c.Speed, psi = c.h - c.Beta - h0; hand = Aid.Hands(hand, let ? 0 : 1, share > 0, 0, v, DT);
+                        float want = share > 0 ? Steady(hand, lat, psi, v, share, c) : hand; st = share > 0 ? st < want ? Min(want, st + (Aid.Rate + 3) * DT) : Max(want, st - (Aid.Rate + 3) * DT) : want; return new Pedals { steer = st, thr = .4f };
+                    }, t => { lat -= Sin(c.h - c.Beta - h0) * c.Speed * DT; if (m1 < 0 && lat <= -1) m1 = t; if (m3 < 0 && lat <= -3) m3 = t; most = Max(most, Abs(c.ay) / 9.81f); }); return (m1, m3, -lat, Sin(c.h - c.Beta - h0) * c.Speed, most);
+                }
+                var a = Go(9); var b = Go(.1f); var d = Go(.2f);
+                Console.WriteLine($"{mode,-6} {kmh,3:0} km/h, held until 3 m over: 1 m after {a.m1:0.00} s, 3 m after {a.m3:0.00} s, {a.g:0.0} g, 3 s later {a.end,5:0.0} m over, still going {a.side,4:0.0} m/s | tap .1 s: {b.end,4:0.0} m over, going {b.side,4:0.0} m/s | tap .2 s: {d.end,4:0.0} m, {d.side,4:0.0} m/s");
+            }
+        }
+    }
+    static Perf limit; static float Limit(float v) => (limit ??= new Perf(Car("rookie"), 1.08f, 1)).Turn(v);
+    /// <summary>the help with the steering on a straight road, as in Sim.HelpSteer</summary>
+    static float Steady(float u, float lat, float psi, float v, float share, Vehicle c)
+    {
+        float half = 7, lim = half - 1.7f, ahead = 8 + .45f * v, soon = lat - Sin(psi) * v * .6f, edge = Clamp01((Abs(soon) - (half - 3.5f)) / 2.5f), bend = 2 * (lat - Math.Clamp(lat, -lim, lim)) / (ahead * ahead) - 2 * Sin(psi) / ahead;
+        float road = Math.Clamp(v * v * bend / Max(6, Limit(v)), -1, 1), ease = u * soon < 0 ? .5f * Clamp01((Abs(soon) - (half - 1)) / 2.5f) : 0; return Math.Clamp(road * (.45f + .45f * edge) * share + u * (1 - ease) * (1 - Aid.Soft * share * Clamp01((v - 15) / 35)), -1, 1);
+    }
+    static Vehicle Rolling(float kmh, string mode) { var c = Car(mode); c.buttons = true; c.u = kmh / 3.6f; for (int i = 0; i < 4; i++) c.W[i].w = c.u / c.W[i].r; Run(c, .5f, t => new Pedals { thr = .3f }); return c; }
+    static float Clamp01(float v) => Math.Clamp(v, 0, 1);
+    static (float, float, float, bool) Thumb(Vehicle c, bool helped, float kmh, string act)
     {
         c.buttons = true; c.u = kmh / 3.6f; for (int i = 0; i < 4; i++) c.W[i].w = c.u / c.W[i].r; float s = 0, most = 0, first = -1, late = 0, n = 0, held = 0; bool spun = false;
         Run(c, 5, t =>
         {
             bool react = first >= 0 && t > first + .25f; float want = 1, gas = 1, stop = 0; if (act == "lets go" && react) want = 0; if (act == "steers back" && react) want = Abs(c.Beta) > .05f ? -1 : 0; if (act == "brakes" && t > 1) { gas = 0; stop = 1; }
-            float rate = want == 0 ? 10 : 9 + (2 - 9) * Vehicle.Clamp01(c.Speed / 80); s = s < want ? Min(want, s + DT * rate) : Max(want, s - DT * rate); return new Pedals { steer = s, thr = gas, brk = stop };
+            s = Aid.Hands(s, want, helped, 1, c.Speed, DT); return new Pedals { steer = s, thr = gas, brk = stop };
         }, t => { float b = Abs(c.Beta); if (c.Speed > 4) most = Max(most, b); if (b > .1f && first < 0) first = t; if (b > .1f && c.Speed > 4) held += DT; if (b > 1.5f && c.Speed > 5) spun = true; if (t > 4) { late += b; n++; } });
         return (most, held, late / n, spun);
     }

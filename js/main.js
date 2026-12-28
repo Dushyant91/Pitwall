@@ -711,7 +711,7 @@ function catmull(pts) {
 const parseLap = s => { const m = /(\d+):(\d+\.\d+)/.exec(s); return m ? +m[1] * 60 + +m[2] : null; };
 const fmtLap = s => `${Math.floor(s / 60)}:${(s % 60).toFixed(3).padStart(6, '0')}`;
 
-$('#trackList').innerHTML = TRACKS.map((t, i) => `<button class="tl-btn" data-i="${i}"><span class="rn">R${String(i + 1).padStart(2, '0')}</span><span class="fl">${cc(t.flag)}</span><span><b>${t.gp}</b><small>${t.circuit}</small></span></button>`).join('');
+$('#trackList').innerHTML = TRACKS.map((t, i) => `<button class="tl-btn" data-i="${i}"><span class="rn">R${String(i + 1).padStart(2, '0')}</span><span class="fl">${cc(t.flag)}</span><span><b>${t.gp}</b><small>${t.date}${t.sprint ? ' · Sprint' : ''}</small></span></button>`).join('');
 $$('.tl-btn').forEach(b => b.addEventListener('click', () => selectTrack(+b.dataset.i)));
 
 const tPath = $('#trackPath'), tGlow = $('#trackGlow'), tTrail = $('#trackTrail'), tCar = $('#trackCar'), tStart = $('#trackStart');
@@ -741,7 +741,7 @@ function selectTrack(i) {
   tStart.setAttribute('cx', S[0][0]); tStart.setAttribute('cy', S[0][1]);
   $('#tvFlag').innerHTML = cc(t.flag);
   $('#tvName').textContent = t.gp;
-  $('#tvCircuit').textContent = `${t.circuit} · ${t.city}`;
+  $('#tvCircuit').textContent = `${t.circuit} · ${t.city} · ${t.date} 2027${t.sprint ? ' · Sprint weekend' : ''}`;
   $('#tvRound').textContent = 'R' + String(i + 1).padStart(2, '0');
   $('#tvLen').textContent = t.len.toFixed(3) + ' km';
   $('#tvLaps').textContent = t.laps;

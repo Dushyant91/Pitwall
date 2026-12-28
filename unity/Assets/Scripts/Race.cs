@@ -51,6 +51,13 @@ namespace Pitwall
         public void StartPhoto() => photo = new PhotoCam { yaw = sim.car.h + PI * .8f };
         public void EndPhoto() { photo = null; sim.Snap = true; }
 
+        (int, bool, bool, bool) held;
+        /// <summary>test build only: every change of what the driver holds, to see how somebody really drives</summary>
+        void Note(Controls p)
+        {
+            var now = (p.steer > .1f ? 1 : p.steer < -.1f ? -1 : 0, p.thr > .1f, p.brk > .1f, p.boost); if (now == held || sim.phase != Phase.Race) return; held = now;
+            Debug.LogFormat(LogType.Log, LogOption.NoStacktrace, null, "{0}", $"PW press{(now.Item1 > 0 ? " left" : now.Item1 < 0 ? " right" : "")}{(now.Item2 ? " gas" : "")}{(now.Item3 ? " brake" : "")}{(now.Item4 ? " boost" : "")} at {sim.raceT:0.00} s, {sim.car.v * 3.6f:0} km/h, {sim.Progress():0} m, side {sim.lat:0.0}");
+        }
         // ---------- every frame ----------
         public void Tick(float dt)
         {
@@ -59,7 +66,7 @@ namespace Pitwall
             {
                 var r = replay; if (r.playing) { r.t += dt * r.speed; if (r.t >= r.t1) { r.t = r.t1; r.playing = false; } } sim.ShowReplay(r.t, r.playing ? dt * r.speed : 0);
             }
-            else if (!paused) { sim.input = hud.Read(dt); sim.Tick(dt); }
+            else if (!paused) { sim.input = hud.Read(dt); if (App.Dev) Note(sim.input); sim.Tick(dt); }
             Place(paused && replay == null ? 0 : dt, replay != null || !paused); sound.quiet = paused && replay == null; sound.Tick(sim, dt, cam.transform);
         }
         void Place(float dt, bool moving)

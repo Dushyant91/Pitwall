@@ -27,7 +27,11 @@ namespace Pitwall
         public int idx, prevIdx; public float lat, raceT, lapStart; public Phase phase; public bool paused, ai;
         public int lap, totalLaps, limits, offs, pits, wallHits, resets, ersMode, gear; public bool rev, spinning, straightMode, harvesting, boosting, cue, wingGone, lapInvalid, neutral; public string boxReq;
         public float rpm, front, yaw, ax, ay, bodyRoll, bodyPitch, heave, tow, shake, lockUp, deploy, dmgL, dmgR, noHit, scrape, scrapeX, scrapeZ, topSpeed, penTotal, penalty, best, lapPen, ersUsedLap, carY; public Surface surface;
-        public string tyre; public float temp, wear; public readonly HashSet<string> compoundsUsed = new(); public readonly List<LapRec> laps = new(); public int raceMedal = -1; public string stopFor; public float stopT, stopTotal; bool nose;
+        public string tyre; public float temp, wear; public readonly HashSet<string> compoundsUsed = new(); public readonly List<LapRec> laps = new(); public int raceMedal = -1; public string stopFor; public float stopT, stopTotal; bool nose; float boxT;
+        /// <summary>metres to a pit stop near enough to be announced; from then on one press on BOX calls it off</summary>
+        public float? BoxIn => boxReq != null && phase == Phase.Race && raceT - boxT > 2.5f && T.L - Progress() < 500 ? Max(0, T.L - Progress()) : null;
+        /// <summary>what the crew does in this stop</summary>
+        public string PitJob => nose ? "New tyres and a new front wing" : "New tyres";
         public bool InPit => stopFor != null; public float cd, cdOut; public int lit; bool jump;
         /// <summary>for each wheel (front left, front right, rear left, rear right): suspension travel, how far it has turned, how hard it slides</summary>
         public readonly float[] comp = new float[4], roll = new float[4], slide = new float[4];
@@ -45,7 +49,7 @@ namespace Pitwall
             var (level, air) = Setups.Of(t.info.id); V.Setup(level, air); refGrip = wet ? Compound.All["W"].wet : 1; perf = new Perf(V, ModeMu * refGrip, .6f); refVp = t.line.Speeds(perf, Skill, i => t.slope[i]); refT = new float[N + 1];
             for (int i = 0; i < N; i++) refT[i + 1] = refT[i] + 2 * t.line.len[i] / (refVp[i] + refVp[(i + 1) % N]);
             if (easy) { var bend = new float[N]; for (int i = 0; i < N; i++) { float m = 0; for (int q = -3; q <= 3; q++) m += Abs(t.k[t.W(i + q)]) / 7; bend[i] = Max(m, Abs(t.line.k[i])); } easyVp = t.line.Speeds(perf, .8f, i => t.slope[i], bend); }
-            guide = easy ? easyVp : t.line.Speeds(perf, rookie ? .8f : .85f, i => t.slope[i]);
+            guide = easy ? easyVp : t.line.Speeds(rookie ? new Perf(V, ModeMu * refGrip * (1 + Aid.Trust * ((wet ? Aid.CornerWet : Aid.Corner) - 1)), .6f) : perf, rookie ? .8f : .85f, i => t.slope[i]);      // the line counts on part of Rookie's extra grip and keeps the rest in hand
             for (int i = 0; i < N; i++)
             {
                 if (!(refVp[i] >= refVp[t.W(i - 1)] && refVp[t.W(i + 1)] < refVp[i] - .01f)) continue;
@@ -96,12 +100,12 @@ namespace Pitwall
         }
         /// <summary>the camera should jump, not glide, on the next frame</summary>
         public bool Snap = true;
-        /// <summary>Box at the end of this lap. Each press picks the next tyre; a last press cancels.</summary>
+        /// <summary>Box at the end of this lap. Each press picks the next tyre; a last press cancels, and so does a single one once the screen announces the stop.</summary>
         public void CallBox()
         {
             if (paused || InPit || !CanAct()) return; if (lap >= totalLaps) { Msg("LAST LAP · NO PIT STOP", Yellow, 1.3f); return; }
             var o = (wet ? new[] { "I", "W", "M", "S", "H" } : new[] { "M", "H", "S", "I", "W" }).Where(c => c != tyre || wear > .15f).ToList();
-            int k = boxReq != null ? o.IndexOf(boxReq) + 1 : 0; boxReq = k < o.Count ? o[k] : null;
+            int k = BoxIn != null ? o.Count : boxReq != null ? o.IndexOf(boxReq) + 1 : 0; boxReq = k < o.Count ? o[k] : null; boxT = raceT;
             Msg(boxReq != null ? $"BOX THIS LAP · {Compound.All[boxReq].name.ToUpper()}" : "BOX CANCELLED", boxReq != null ? Compound.All[boxReq].color : White, 1.3f);
         }
         public void CycleErs() { ersMode = (ersMode + 1) % 3; Msg($"ERS · {ErsName[ersMode]}", Teal, 1.2f); Coach(ErsTip[ersMode], 2.6f); }
@@ -126,16 +130,25 @@ namespace Pitwall
             return (wet ? C.wet : C.dry) * tf * (1 - .16f * Min(wear, 1.4f));
         }
         float soonOut;      // 0 to 1: how far off the road the car will be in half a second
-        /// <summary>Easy: follow the road for the driver, more firmly near the edge. The driver still picks the line.</summary>
-        float HelpSteer(float u)
+        /// <summary>Follow the road for the driver, more firmly near the edge; the driver still picks the line. Easy gets all of it, the arrow buttons in Rookie a share.</summary>
+        float HelpSteer(float u, float share)
         {
             float v = car.v, lim = T.halfW - 1.7f, psi = U.Wrap(car.h - car.beta - T.Heading(idx)), ahead = 8 + .45f * v, soon = lat - Sin(psi) * v * .6f, edge = Clamp01((Abs(soon) - (T.halfW - 3.5f)) / 2.5f);
-            float bend = -T.k[T.W(idx + RoundToInt(v * .12f / ds))] + 2 * (lat - Clamp(lat, -lim, lim)) / (ahead * ahead) - 2 * Sin(psi) / ahead, road = Clamp(v * v * bend / Max(6, perf.Turn(v)), -1, 1);      // + is left, as in the car
-            float ease = u * soon < 0 ? .5f * Clamp01((Abs(soon) - (T.halfW - 1)) / 2.5f) : 0; soonOut = Clamp01((Abs(soon) - (T.halfW - .8f)) / 3); return Clamp(road * (.45f + .45f * edge) + u * (1 - ease) * Lerp(1, .62f, (v - 15) / 35), -1, 1);      // at speed a thumb on the arrow asks for less: enough for every corner together with the help, and no weaving on the straights
+            float bend = -T.k[T.W(idx + RoundToInt(v * .12f / ds))] + 2 * (lat - Clamp(lat, -lim, lim)) / (ahead * ahead) - 2 * Sin(psi) / ahead, road = Clamp(v * v * bend / Max(6, perf.Turn(v) * V.corner), -1, 1);      // + is left, as in the car
+            if (!rookie) road *= 1 - Clamp01((Abs(car.beta) - .09f) / .09f);      // Pro: a slide belongs to the driver
+            float yield = rookie ? Aid.Yield : Aid.ProYield, ease = share > 0 && u * soon < 0 ? .5f * Clamp01((Abs(soon) - (T.halfW - 1)) / 2.5f) : 0; soonOut = Clamp01((Abs(soon) - (T.halfW - .8f)) / 3); float hold = road * (.45f + .45f * edge) * share; if (!easy) { float firm = Clamp01((pressT - .12f) / .2f); if (hold * u < 0) hold *= Lerp(1, yield, firm); ease *= Lerp(1, input.brk > .5f || !rookie ? yield : Aid.Edge, firm); }      // on the brakes the driver decides alone; on the gas the edge of the road keeps some of its pull      // a tap is straightened out again; an arrow that stays down means it, and the help gives way
+            return Clamp(hold + u * (1 - ease) * Lerp(1, 1 - Aid.Soft * share, (v - 15) / 35), -1, 1);      // at speed a thumb on the arrow asks for less: enough for every corner together with the help, and no weaving on the straights
         }
-
-        /// <summary>how fast the arrow buttons turn the wheel (shares of full steering per second), slow and at 290 km/h</summary>
-        internal static float Quick = 9, Calm = 2;
+        /// <summary>tests: the last second and a half, written to the log when the car spins</summary>
+        internal static List<string> Watch; internal float lastHit, slidT; internal string touch = "";
+        float pressT, pressed;      // how long the same arrow has been down
+        float hand;         // how far the arrow buttons have turned the wheel, + is left
+        /// <summary>how much of the steering the road asks for on one side (+1 left, -1 right) within the next half second, 0 to 1</summary>
+        float Need(float side)
+        {
+            float v = car.v, k = 0, ahead = 8 + .45f * v, lim = T.halfW - 1.7f, psi = U.Wrap(car.h - car.beta - T.Heading(idx)); for (int q = 0; q < 5; q++) { int j = T.W(idx + RoundToInt(v * q * .14f / ds)); k = Max(k, side * T.line.k[j], -side * (T.k[T.W(j - 2)] + T.k[j] + T.k[T.W(j + 2)]) / 3); }
+            return Clamp01(v * v * (k + side * (2 * (lat - Clamp(lat, -lim, lim)) / (ahead * ahead) - 2 * Sin(psi) / ahead)) / Max(6, perf.Turn(v)));
+        }
         // ---------- one step ----------
         public void Tick(float frame) { int n = Max(2, CeilToInt(frame * 120)); for (int i = 0; i < n; i++) Step(frame / n); }
         void Step(float dt)
@@ -155,7 +168,7 @@ namespace Pitwall
             bool racing = phase == Phase.Race;
             if (InPit) { stopT -= dt; raceT += dt; c.v = c.thr = 0; c.brk = 1; rpm = 5200; deploy = 0; if (stopT <= 0) FinishPit(); rivals?.Tick(dt); return; }
             // ---- what the driver asks for
-            float thrIn = racing ? P.thr : 0, brkIn = racing ? P.brk : .35f, steerIn = racing ? P.steer : 0; bool analog = !P.digital && !ai, assist = rookie || ai;
+            float thrIn = racing ? P.thr : 0, brkIn = racing ? P.brk : .35f, steerIn = racing ? P.steer : 0; bool arrows = racing && !ai && P.digital, assist = rookie || ai;
             Locate(); float absLat = Abs(lat); int i = idx; float worn = Worn;
             if (ai && racing)
             {
@@ -166,22 +179,27 @@ namespace Pitwall
                 }
             }
             else if (!racing) { var q = pilot.Drive(V, T.line, refVp, perf, dt, Shy(i), worn); steerIn = q.steer; thrIn = 0; brkIn = Max(q.brk, .12f); }      // over the line: the car rolls on along the road by itself, so nobody ends in the wall for letting go
-            else if (easy && racing && !rev && !spinning && c.v > 5)
-            {   // Easy: the car helps to steer and slows down for the corners by itself
-                steerIn = HelpSteer(steerIn); var (t, b) = Pilot.Feet(T.line, easyVp, perf, i, c.v, worn); if (b > .02f) { brkIn = Max(brkIn, b); thrIn = 0; } else thrIn = Min(thrIn, Max(t + .1f, .2f)); if (soonOut > 0 && c.v > 18) { thrIn *= 1 - .8f * soonOut; brkIn = Max(brkIn, .35f * soonOut); }
+            pressT = arrows && P.steer != 0 && P.steer == pressed ? pressT + dt : 0; pressed = P.steer; hand = arrows ? Aid.Hands(hand, P.steer, rookie || Aid.ProQuick, rookie || Aid.ProQuick || P.steer == 0 ? 0 : Need(Sign(P.steer)), c.v, dt) : c.steer; if (arrows) steerIn = hand;
+            bool helped = racing && !ai && !rev && !spinning && c.v > 5 && (easy || arrows); if (helped) steerIn = HelpSteer(steerIn, easy ? 1 : rookie ? Aid.Help : Aid.ProHelp);
+            if (helped && P.steer * V.ay > 0) thrIn *= 1 - (rookie ? Aid.Lift : Aid.ProLift * Clamp01(1 - (pressT - .5f) / .3f)) * Clamp01((Abs(V.ay) / Max(6, perf.Turn(c.v) * V.corner) - .75f) / .2f);      // the tyres have all they can take: the gas waits, so that the car goes round instead of wide. The brake stays the driver's
+            if (helped && easy)
+            {   // Easy: the car also slows down for the corners by itself
+                var (t, b) = Pilot.Feet(T.line, easyVp, perf, i, c.v, worn); if (b > .02f) { brkIn = Max(brkIn, b); thrIn = 0; } else thrIn = Min(thrIn, Max(t + .1f, .2f)); if (soonOut > 0 && c.v > 18) { thrIn *= 1 - .8f * soonOut; brkIn = Max(brkIn, .35f * soonOut); }
             }
             if (racing && !ai) { stuckT = Abs(c.v) < 1.5f && P.thr > .5f && raceT > 6 ? stuckT + dt : Min(stuckT, 0); if (stuckT > 2.5f) { stuckT = -20; Coach("Stuck? Tap <b>RESET</b> to go back to the middle of the road, or hold the brake to reverse.", 5); } }
             // ---- reverse: stopped and still holding the brake
-            if (racing && !ai) { if (!rev) { revT = brkIn > .5f && thrIn < .1f && c.v < .5f ? revT + dt : 0; if (revT > .35f) rev = true; } else if (V.u > -.25f && (thrIn > .1f || brkIn < .1f)) { rev = false; revT = 0; } } else if (rev) { rev = false; revT = 0; }
-            c.steer = ai ? steerIn : U.Approach(c.steer, steerIn, dt * (!racing ? 12 : steerIn == 0 ? 10 : analog ? 12 : Lerp(Quick, Calm, c.v / 80)));
+            if (racing && !ai) { if (!rev) { revT = brkIn > .5f && thrIn < .1f && c.v < .5f ? revT + dt : 0; if (revT > .6f) rev = true; } else if (V.u > -.25f && (thrIn > .1f || brkIn < .1f)) { rev = false; revT = 0; } } else if (rev) { rev = false; revT = 0; }
+            c.steer = ai || arrows && !rookie ? steerIn : U.Approach(c.steer, steerIn, dt * (steerIn == 0 ? 10 : arrows ? Aid.Rate + 3 : 12));
             var pd = new Pedals { steer = c.steer, thr = thrIn, brk = brkIn, boost = racing && P.boost, ers = ersMode, reverse = rev };
             if (rev) { pd.thr = V.u > -7 ? brkIn : 0; pd.brk = thrIn; } else if (c.v < .4f && thrIn < .05f) pd.brk = Max(pd.brk, .5f);      // standing still, also on a hill
             if (spinning && assist) { pd.thr = 0; pd.brk = Max(pd.brk, .6f); }
             // ---- the car
-            Ground(i); float dmg = Min(1, dmgL + dmgR); V.modeGrip = ModeMu; V.buttons = P.buttons && racing && !ai; V.wingLoss = wingGone ? 1 : dmg * .7f; V.wingBias = dmg > 0 ? (dmgL - dmgR) / dmg : 0; V.soc = c.ers;
+            Ground(i); float dmg = Min(1, dmgL + dmgR); V.modeGrip = ModeMu; bool sure = racing && !ai && rookie; V.bite = sure ? wet ? Aid.BiteWet : Aid.Bite : 1; V.corner = sure ? wet ? Aid.CornerWet : Aid.Corner : 1; V.mix = sure ? Aid.Mix : 1; V.rescue = sure ? Aid.Rescue : 0; V.buttons = P.buttons && racing && !ai; V.wingLoss = wingGone ? 1 : dmg * .7f; V.wingBias = dmg > 0 ? (dmgL - dmgR) / dmg : 0; V.soc = c.ers;
             tow = rivals?.TowFor() ?? 0; V.tow = tow; V.dirty = tow > .45f ? (tow - .45f) / .55f : 0; V.slope = T.slope[i] * (Sin(V.h) * T.tx[i] + Cos(V.h) * T.tz[i]); V.crest = Clamp(T.crest[i] * V.u * V.u, -8, 30);
             for (int q = 0; q < 4; q++) V.Step(pd, dt / 4); Walls(dt); Read(dt);
-            if (!spinning && Abs(c.beta) > 1.15f && c.v > 8) { spinning = true; Msg("SPIN!", Red, 1.2f); inc.Add((idx, "spin")); Buzz(120, .7f); } else if (spinning && (c.v < 2.5f || Abs(c.beta) < .35f)) spinning = false;
+            if (Watch != null && !ai) { Watch.Add($"{clock:0.00}s {idx * ds:0}m v{c.v * 3.6f:0} nose{c.beta * 57.3f:0} yaw{V.r:0.0} thumb{input.steer:0} wheel{steerIn:0.0} gas{V.thr:0.0} brake{V.brk:0.0} side{lat:0.0} g{V.ax / 9.81f:0.0}/{V.ay / 9.81f:0.0} {surface} hit{lastHit:0.0} wheels{V.delta * 57.3f:0} {touch}"); lastHit = 0; touch = ""; if (Watch.Count > 180) Watch.RemoveAt(0); }
+            if (Watch != null && !ai) { slidT = Abs(c.beta) > .35f && c.v > 15 ? slidT + dt : 0; if (slidT > .6f) { slidT = -9; for (int q = 0; q < Watch.Count; q += 6) Debug.Log("PW stuck " + Watch[q]); } }
+            if (!spinning && Abs(c.beta) > 1.15f && c.v > 8) { if (Watch != null && !ai) { for (int q = 0; q < Watch.Count; q += 6) Debug.Log("PW spin " + Watch[q]); Watch.Clear(); } spinning = true; Msg("SPIN!", Red, 1.2f); inc.Add((idx, "spin")); Buzz(120, .7f); } else if (spinning && (c.v < 2.5f || Abs(c.beta) < .35f)) spinning = false;
             // ---- tyres: they warm up and wear with the work they do
             {
                 var C = Compound.All[tyre]; float usage = 0; for (int q = 0; q < 4; q++) usage += Min(V.W[q].rho, 1.5f) * Clamp(V.W[q].fz / 3000, .2f, 1.6f) / 4;
@@ -236,7 +254,7 @@ namespace Pitwall
                 {
                     if (kerb && a < T.halfW + T.kerbW) { w.kerb = 1; w.bump = .03f; w.mu = wet ? rookie ? .88f : .78f : .95f; kerbs++; }
                     else if (T.verge[j] == 2) { hard++; w.mu = .92f; w.bump = Sin(car.spin * 1.3f + q) * .002f * k; }      // run-off: asphalt with dust on it, where nobody lays any rubber
-                    else { bool trap = T.verge[j] == 1; soft++; gravelly |= trap; w.mu = (trap ? .52f : wet ? .34f : .5f) * (easy ? 1.25f : 1); w.drag = trap ? .3f : .07f; w.bump = (Sin(car.spin * 1.7f + q) + Sin(car.spin * 2.9f + q * 2.3f)) * (trap ? .014f : .009f) * k; }
+                    else { bool trap = T.verge[j] == 1; soft++; gravelly |= trap; w.mu = (trap ? .52f : wet ? .34f : .5f) * (rookie ? 1.6f : 1); w.drag = trap ? .3f : .07f; w.bump = (Sin(car.spin * 1.7f + q) + Sin(car.spin * 2.9f + q * 2.3f)) * (trap ? .014f : .009f) * k; }
                 }
             }
             surface = soft >= 2 ? gravelly ? Surface.Gravel : Surface.Grass : kerbs > 0 || soft > 0 ? Surface.Kerb : hard > 1 ? Surface.Runoff : Surface.Road;
@@ -267,7 +285,7 @@ namespace Pitwall
             yaw = V.r; ax = V.ax; ay = V.ay; lockUp = Max(V.lockF, V.lockR); straightMode = V.wing > .5f; deploy = V.deployW / 1e5f; harvesting = V.harvestW > 3e4f; boosting = input.boost && V.deployW > 3e4f; front = V.delta; bodyRoll = V.roll; bodyPitch = V.pitch; heave = V.heave; ersUsedLap = (V.spentJ - spentAt) / Vehicle.Battery;
         }
         /// <summary>puts the car somewhere, standing still</summary>
-        internal void Put(float x, float z, float h) { V.Place(x - Sin(h) * Mid, z - Cos(h) * Mid, h); spinning = rev = false; revT = 0; car.steer = 0; Read(0); }
+        internal void Put(float x, float z, float h) { V.Place(x - Sin(h) * Mid, z - Cos(h) * Mid, h); spinning = rev = false; revT = 0; car.steer = hand = 0; Read(0); }
         /// <summary>a knock from another car: a push in map directions (N s) at a point of this car (forward and left of its middle)</summary>
         public void Hit(float f, float l, float jx, float jz) { float sh = Sin(V.h), ch = Cos(V.h); V.Knock(f, l, jx * sh + jz * ch, jx * ch - jz * sh); }
         public void Nudge(float dx, float dz) { V.x += dx; V.z += dz; car.x += dx; car.z += dz; }

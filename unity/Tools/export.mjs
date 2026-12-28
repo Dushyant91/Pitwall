@@ -16,7 +16,7 @@ import { fileURLToPath } from 'url';
 
 const here = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.resolve(here, '../..');
 const OUT = path.resolve(here, '../Assets/Resources'), WWW = path.join(ROOT, 'www');
-const ALL = ['aus','chn','jpn','bhr','sau','mia','can','mco','esp','aut','gbr','bel','hun','ned','ita','mad','aze','sgp','usa','mex','bra','lvg','qat','abu'];
+const ALL = ['bhr','sau','aus','jpn','chn','mia','can','mco','por','gbr','aut','bel','hun','ita','mad','aze','tur','sgp','usa','mex','bra','lvg','qat','abu'];
 const args = process.argv.slice(2), jobs = args.length ? args : ['common', ...ALL];
 for (const d of ['circuits', 'tex', 'car', 'audio', 'fonts']) fs.mkdirSync(path.join(OUT, d), { recursive: true });
 
@@ -71,7 +71,7 @@ const server = http.createServer((q, r) => {
     s = `${s.slice(0, end)}\nwindow.__pw = { sel, startGame, closeGame, loadAudio, trackOutline, CHALLENGES, medalTargets, buildLine, WIDTH, ELEV };\n${s.slice(end)}`;
     must('const SCALE = 0.62;', 'const SCALE = 1;');                             // the app builds the circuits at their real length
     must('const R_MIN = 16;', 'const R_MIN = 10.5;');                            // so the real hairpins fit
-    must(/const WIDTH = \{[^}]*\};/, 'const WIDTH = { usa: 14.5, hun: 12, esp: 12.5, aus: 13, mex: 13, can: 12, ita: 12, bhr: 14, bra: 13, chn: 14, gbr: 14.5, bel: 12.5, aut: 12.5, jpn: 12, abu: 14, ned: 12, mco: 10, sgp: 12, aze: 12, sau: 12, lvg: 13, mia: 13, mad: 13, qat: 14 };');
+    must(/const WIDTH = \{[^}]*\};/, 'const WIDTH = { usa: 14.5, hun: 12, esp: 12.5, aus: 13, mex: 13, can: 12, ita: 12, bhr: 14, bra: 13, chn: 14, gbr: 14.5, bel: 12.5, aut: 12.5, jpn: 12, abu: 14, ned: 12, mco: 10, sgp: 12, aze: 12, sau: 12, lvg: 13, mia: 13, mad: 13, qat: 14, por: 14, tur: 15 };');
     s = s.replace(/new T\.CatmullRomCurve3\((\w+), true, 'centripetal'\)/g, 'window.pwCurve(T, $1)');
     must('let curve = window.pwCurve(T, raw);', 'let curve = window.pwSmooth(T, null, raw, { pull: .003 });');   // see smooth.js
     must('if (this.renderer.compileAsync)', 'if (false)');                       // nothing is drawn here

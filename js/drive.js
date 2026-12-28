@@ -77,6 +77,9 @@ const DESERT = ['bhr', 'sau', 'qat', 'abu', 'lvg'];
 const SCALE = 0.62;               // tracks are built at 62% of real length for snappier laps
 const sel = JSON.parse(localStorage.getItem('pw-drive') || 'null') || { track: 0, team: 0, laps: 3, mode: 'easy', aids: 'line', cam: 0 };
 const MODE_NAME = { easy: 'Easy', rookie: 'Rookie', pro: 'Pro' }, modeMu = m => m === 'pro' ? 1 : 1.12;   // extra grip outside Pro
+// saves from before the 2027 calendar only kept the circuit's place in the list of 2026
+const ROUNDS_2026 = ['aus', 'chn', 'jpn', 'bhr', 'sau', 'mia', 'can', 'mco', 'esp', 'aut', 'gbr', 'bel', 'hun', 'ned', 'ita', 'mad', 'aze', 'sgp', 'usa', 'mex', 'bra', 'lvg', 'qat', 'abu'];
+if (localStorage.getItem('pw-drive')) sel.track = Math.max(0, TRACKS.findIndex(t => t.id === (sel.trackId || ROUNDS_2026[sel.track])));
 if (!sel.gfx) sel.gfx = 'auto';
 if (sel.ghost == null) sel.ghost = 1;
 if (!sel.tyre) sel.tyre = 'M';
@@ -136,7 +139,7 @@ const ERS_MODES = [
 ];
 
 /* ---------- track width (metres) where circuits are narrower than 15 m ---------- */
-const WIDTH = { mco: 10, sgp: 12, aze: 12, sau: 12, lvg: 13, mia: 13, mad: 13, can: 12, hun: 12.5, ned: 12, aus: 13, bra: 13.5, jpn: 13, bel: 14 };
+const WIDTH = { mco: 10, sgp: 12, aze: 12, sau: 12, lvg: 13, mia: 13, mad: 13, can: 12, hun: 12.5, ned: 12, por: 14, aus: 13, bra: 13.5, jpn: 13, bel: 14 };
 
 /* ---------- elevation ----------
    Approximate height profiles: [share of the lap from the line, metres].
@@ -154,6 +157,8 @@ const ELEV = {
   mco: [[0, 0], [.05, 0], [.2, 30], [.25, 32], [.32, 18], [.38, 10], [.45, 3], [.5, 0], [.58, -2], [.65, 0], [1, 0]],
   esp: [[0, 0], [.18, -6], [.27, 8], [.32, 0], [.38, -12], [.5, 10], [.6, 6], [.7, -4], [.8, 2], [1, 0]],
   ned: [[0, 0], [.1, 0], [.2, 8], [.3, 5], [.5, 10], [.7, -2], [1, 0]],
+  por: [[0, 0], [.05, -2], [.125, 1], [.2, 4], [.26, 7], [.31, 5], [.375, 14], [.43, 11], [.49, 17], [.53, 14], [.575, 19], [.65, 7], [.74, 15], [.785, 13], [.87, -4], [.94, 0], [1, 0]],
+  tur: [[0, 0], [.075, -10], [.11, -6], [.17, 8], [.22, 8], [.345, -12], [.42, 2], [.5, 6], [.62, -22], [.72, -16], [.79, -8], [.86, -9], [1, 0]],
 };
 
 /* ---------- challenges, each linked to a lesson ---------- */
@@ -412,6 +417,7 @@ function askTilt() {
   if (D && D.requestPermission) D.requestPermission().catch(() => {});
 }
 function syncSetup() {
+  sel.trackId = TRACKS[sel.track].id;
   localStorage.setItem('pw-drive', JSON.stringify(sel));
   const t = TRACKS[sel.track], team = TEAMS[sel.team];
   $$('.ds-track').forEach(b => b.classList.toggle('active', +b.dataset.i === sel.track));

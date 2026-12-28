@@ -13,8 +13,8 @@ namespace Pitwall
     public class Hud
     {
         public readonly VisualElement root; readonly Race race; Sim s => race.sim; readonly bool tilt, slider;
-        readonly Dictionary<string, VisualElement> pads = new(); readonly List<(VisualElement e, Action a)> taps = new(); readonly Dictionary<int, string> fingers = new(); readonly VisualElement touch, live; float steerAmt = 1, slideAt, tiltZero;
-        readonly Label pos, lap, time, last, best, delta, target, speed, gear, ersT, aero, tyC, tyT, tyW, dmg, box, msg, coachT, chal; readonly VisualElement posBox, thr, brk, ers, coach, cue, lights, meDot; readonly Art leds; readonly List<VisualElement> dots = new(); int lit; float msgT, coachTm, hudT; readonly VisualElement[] lamps = new VisualElement[5];
+        readonly Dictionary<string, VisualElement> pads = new(); readonly List<(VisualElement e, Action a)> taps = new(); readonly Dictionary<int, string> fingers = new(); readonly VisualElement touch, live; float slideAt, tiltZero; string turn = "";
+        readonly Label pos, lap, time, last, best, delta, target, speed, gear, ersT, aero, tyC, tyT, tyW, dmg, box, msg, coachT, chal, boxT, pitN, pitT, pitS; readonly VisualElement posBox, thr, brk, ers, coach, cue, lights, meDot, pit; readonly Art leds; readonly List<VisualElement> dots = new(); int lit; float msgT, coachTm, hudT; readonly VisualElement[] lamps = new VisualElement[5];
         Rect map; float mapS;
 
         public Hud(Race r)
@@ -29,20 +29,20 @@ namespace Pitwall
             // buttons
             VisualElement B(string ic, string t, Action a) { var e = Ui.Box("h-btn", Ui.Icon(ic), t != "" ? Ui.Txt(t, "h-btn-t") : null); taps.Add((e, a)); return e; }
             live.Add(Ui.Box("h-side", B("pause", "", () => race.Pause(true)), B("cam", "VIEW", race.CycleCam), B("reset", "RESET", () => s.Respawn())));
-            var a1 = Ui.Box("h-act", B("tyre", "BOX", () => s.CallBox()), B("bolt", "ERS", () => s.CycleErs())); live.Add(a1); a1.style.left = 14;
+            var a1 = Ui.Box("h-act", B("tyre", "BOX", () => s.CallBox()), B("bolt", "ERS", () => s.CycleErs())); live.Add(a1); a1.style.left = 14; boxT = a1.Q<Label>();
             // dash
             leds = new Art("leds", (p, q) => { float w = q.width / 15; for (int i = 0; i < 15; i++) p.Dot(i < lit ? U.Hex(i < 5 ? "#3dff7a" : i < 10 ? "#ff3b30" : "#5a8cff") : new Color(1, 1, 1, .14f), new Vector2(w * (i + .5f), q.height / 2), 3); });
             speed = Ui.Txt("0", "speed"); gear = Ui.Txt("N", "gear"); brk = Ui.Box("").Bg(U.Hex("#ff3b30")); thr = Ui.Box("").Bg(U.Hex("#3dff7a")); ers = Ui.Box("ers-in"); ersT = Ui.Txt("BALANCED", "mini"); aero = Ui.Txt("", "mini"); tyC = Ui.Txt("M", "strong"); tyT = Ui.Txt("", "mini gap"); tyW = Ui.Txt("", "mini gap"); dmg = Ui.Txt("", "mini"); box = Ui.Txt("", "mini"); dmg.style.color = U.Hex("#ff8a3d"); box.style.color = U.Hex("#ffd400");
             live.Add(Ui.Box("dash", leds, Ui.Box("row mid between", Ui.Box("pedal", brk), speed, Ui.Txt("KM/H", "cap"), gear, Ui.Box("pedal", thr)), Ui.Box("row mid", Ui.Txt("ERS", "mini"), Ui.Box("ers", ers), ersT), Ui.Box("row mid between", Ui.Box("row mid", tyC, tyT, tyW), box, dmg, aero)));
             // messages
-            msg = Ui.Txt("", "msg"); coachT = Ui.Txt("", "p"); coach = Ui.Box("coach", coachT); cue = Ui.Txt("BRAKE", "cue"); lights = Ui.Box("lights"); for (int i = 0; i < 5; i++) lights.Add(lamps[i] = Ui.Box("lamp")); chal = Ui.Txt("", "target"); live.Add(chal); chal.style.position = Position.Absolute; chal.style.top = 78; chal.style.left = 14; chal.Show(s.challenge != null); foreach (var e in new[] { msg, coach, cue, lights }) { live.Add(e); e.Show(false); }
+            msg = Ui.Txt("", "msg"); coachT = Ui.Txt("", "p"); coach = Ui.Box("coach", coachT); cue = Ui.Txt("BRAKE", "cue"); lights = Ui.Box("lights"); for (int i = 0; i < 5; i++) lights.Add(lamps[i] = Ui.Box("lamp")); chal = Ui.Txt("", "target"); live.Add(chal); chal.style.position = Position.Absolute; chal.style.top = 78; chal.style.left = 14; chal.Show(s.challenge != null); pit = Ui.Box("pit", pitN = Ui.Txt("", "pit-n"), Ui.Box("", pitT = Ui.Txt("", "pit-t"), pitS = Ui.Txt("", "pit-s"))); foreach (var e in new[] { msg, coach, cue, lights, pit }) { live.Add(e); e.Show(false); }
             s.Msg = (t, c, d) => { msg.text = t; msg.style.color = c; msg.Show(true); msgT = d; }; s.Coach = (t, d) => { coachT.text = t; coach.Show(true); coachTm = d; };
             // steering and pedals
             touch = Ui.Box("full"); touch.pickingMode = PickingMode.Ignore; live.Add(touch);
             void P(string k, string cls, float l, float rt, float w, float h, float bt, VisualElement inner) { var e = Ui.Box("pad " + cls, inner); if (l >= 0) e.style.left = l; else e.style.right = rt; e.style.width = w; e.style.height = h; e.style.bottom = bt; pads[k] = e; touch.Add(e); }
             if (slider) { P("slide", "", 14, 0, 232, 82, 14, null); knob = Ui.Box("pad"); knob.style.width = 58; knob.style.height = 62; knob.style.bottom = 8; pads["slide"].Add(knob); knob.style.left = 85; }
             else if (!tilt) { P("left", "", 14, 0, 104, 82, 14, Ui.Icon("left")); P("right", "", 126, 0, 104, 82, 14, Ui.Icon("right")); }
-            P("down", "brake", -1, 124, 104, 82, 14, Ui.Txt("BRAKE", "pad-t")); P("up", "gas", -1, 12, 104, 82, 14, Ui.Txt("GAS", "pad-t")); P("boost", "boost", -1, 12, 104, 60, 104, Ui.Box("center", Ui.Txt("BOOST", "pad-t"), Ui.Txt("+ GAS", "mini"))); a1.style.bottom = tilt ? 14 : 104;
+            P("down", "brake", -1, 124, 104, 82, 14, Ui.Txt("BRAKE", "pad-t")); P("up", "gas", -1, 12, 104, 82, 14, Ui.Txt("GAS", "pad-t")); P("boost", "boost", -1, 12, 104, 60, 104, Ui.Box("center", Ui.Txt("BOOST", "pad-t"), Ui.Txt("+ GAS", "mini"))); a1.style.bottom = tilt ? 14 : 286;      // well away from the arrows: a thumb that steers in a hurry must not call a pit stop
         }
         readonly VisualElement knob; Vector2 M(float x, float z) { var b = race.track.bbox; return new Vector2(map.center.x + (x - (b[0] + b[1]) / 2) * mapS, map.center.y + (z - (b[2] + b[3]) / 2) * mapS); }
         public void Live(bool on) => live.Show(on);
@@ -54,22 +54,23 @@ namespace Pitwall
         string Steer(string k, Vector2 p)
         {
             if (k == "slide") { var r = pads[k].worldBound; slideAt = Clamp((p.x - r.center.x) / (r.width * .38f), -1, 1); return k; }
-            float a = pads["left"].worldBound.center.x, z = pads["right"].worldBound.center.x, m = (a + z) / 2; steerAmt = .5f + .5f * Clamp01(Abs(p.x - m) / ((z - a) / 2 * .5f)); return p.x < m ? "left" : "right";     // gentle near the middle, full lock on the arrows
+            float m = (pads["left"].worldBound.xMax + pads["right"].worldBound.xMin) / 2, stay = k == "left" ? 6 : -6; return p.x < m + stay ? "left" : "right";      // the same everywhere on an arrow; a thumb between the two must really move over to change sides
         }
         /// <summary>touch, tilt, gamepad and keyboard, as one set of controls (steer: + is left)</summary>
         public Controls Read(float dt)
         {
-            var c = new Controls(); if (root.panel == null) return c;
+            var c = new Controls(); if (root.panel == null) return c; void Put(int id, string k) { if (k is "left" or "right" && !(fingers.TryGetValue(id, out var was) && was == k)) turn = k; fingers[id] = k; }
             foreach (var t in Touch.activeTouches)
             {
                 int id = t.touchId; var p = Panel(t.screenPosition); if (t.ended) { fingers.Remove(id); continue; }
-                if (t.began) { var b = taps.FirstOrDefault(q => Dist(q.e.worldBound, p) < 4); if (b.e != null) { b.e.AddToClassList("on"); b.e.schedule.Execute(() => b.e.RemoveFromClassList("on")).ExecuteLater(140); Ui.Click(); b.a(); if (race.paused) break; continue; } var k = PadAt(p, 26); if (k != null) fingers[id] = k is "left" or "right" or "slide" ? Steer(k, p) : k; }
-                else if (fingers.TryGetValue(id, out var k)) { if (k is "left" or "right" or "slide") fingers[id] = Steer(k, p); else { var n = PadAt(p, 0); if (n is "up" or "down" or "boost" && !(k == "down" && n == "boost")) fingers[id] = n; } }
+                if (t.began) { var b = taps.FirstOrDefault(q => Dist(q.e.worldBound, p) < 4); if (b.e != null) { b.e.AddToClassList("on"); b.e.schedule.Execute(() => b.e.RemoveFromClassList("on")).ExecuteLater(140); Ui.Click(); b.a(); if (race.paused) break; continue; } var k = PadAt(p, 26); if (k != null) Put(id, k is "left" or "right" or "slide" ? Steer(k, p) : k); }
+                else if (fingers.TryGetValue(id, out var k)) { if (k is "left" or "right" or "slide") Put(id, Steer(k, p)); else { var n = PadAt(p, 0); if (n is "up" or "down" or "boost" && !(k == "down" && n == "boost")) fingers[id] = n; } }
+                else if (PadAt(p, 0) is { } late) Put(id, late is "left" or "right" or "slide" ? Steer(late, p) : late);      // came down beside the button and slid onto it
             }
             if (race.paused) { Release(); return c; } if (fingers.Count > 0 && Touch.activeTouches.Count == 0) fingers.Clear();
             bool H(string k) => fingers.ContainsValue(k); foreach (var (k, e) in pads) e.EnableInClassList("on", H(k)); if (!H("slide")) slideAt = 0; if (knob != null) knob.style.left = 85 + slideAt * 78;
             c.boost = H("boost"); c.thr = H("up") || c.boost ? 1 : 0; c.brk = H("down") ? 1 : 0; c.digital = c.buttons = true;
-            if (H("left") || H("right")) { c.steer = ((H("left") ? 1 : 0) - (H("right") ? 1 : 0)) * steerAmt; c.digital = steerAmt > .99f; } else if (slider && H("slide")) { c.steer = -Sign(slideAt) * Pow(Abs(slideAt), 1.25f); c.digital = false; }
+            if (H("left") || H("right")) { c.steer = (H("left") && H("right") ? turn : H("left") ? "left" : "right") == "left" ? 1 : -1; } else if (slider && H("slide")) { c.steer = -Sign(slideAt) * Pow(Abs(slideAt), 1.25f); c.digital = false; }
             else if (tilt && Tilt() is { } a) { float q = Abs(a) - 2; c.steer = q <= 0 ? 0 : -Sign(a) * Pow(Min(1, q / 16), 1.1f); c.digital = false; }
             var g = Gamepad.current;
             if (g != null)
@@ -85,6 +86,7 @@ namespace Pitwall
             }
             return c;
         }
+        internal Rect Pad(string k) => pads[k].worldBound;      // for tests
         public void Release() { fingers.Clear(); slideAt = 0; foreach (var e in pads.Values) e.RemoveFromClassList("on"); }
         internal static float? Tilt()
         {
@@ -93,18 +95,25 @@ namespace Pitwall
         /// <summary>the tilt sensors, at 60 readings a second, one for every frame</summary>
         public static void Sensors(bool on) { foreach (var d in new InputDevice[] { InputSystem.GetDevice<GravitySensor>(), Accelerometer.current }) if (d != null) { if (on) { InputSystem.EnableDevice(d); if (d is Sensor q) q.samplingFrequency = 60; } else InputSystem.DisableDevice(d); } }
 
+        /// <summary>a pit stop is announced before the line and then counted down, so that nobody wonders why the car stands still</summary>
+        void Pit(bool rep)
+        {
+            float? near = rep ? null : s.BoxIn; bool stop = s.InPit && !rep; pit.Show(stop || near != null); pitN.Show(stop); if (!stop && near == null) return;
+            var C = Compound.All[stop ? s.stopFor : s.boxReq]; pitT.style.color = C.color; if (stop) msg.Show(false);
+            Set(pitN, stop ? CeilToInt(Max(0, s.stopT)).ToString() : ""); Set(pitT, stop ? $"PIT STOP · {C.name.ToUpper()}" : $"PIT STOP IN {CeilToInt(near.Value / 50) * 50} m"); Set(pitS, stop ? $"{s.PitJob}\nHold the gas to drive off at 0" : $"{C.name} tyres. Tap <b>BOX</b> to cancel.");
+        }
         // ---------- numbers ----------
         static void Set(Label l, string t) { if (l.text != t) l.text = t; }
         public void Tick(float dt)
         {
-            bool rep = race.replay != null; if (msgT > 0 && (msgT -= dt) <= 0) msg.Show(false); if (coachTm > 0 && (coachTm -= dt) <= 0) coach.Show(false); lights.Show(s.phase == Phase.Grid && !rep); for (int i = 0; i < 5; i++) lamps[i].EnableInClassList("on", i < s.lit); cue.Show(s.cue && !rep);
+            bool rep = race.replay != null; if (msgT > 0 && (msgT -= dt) <= 0) msg.Show(false); if (coachTm > 0 && (coachTm -= dt) <= 0) coach.Show(false); lights.Show(s.phase == Phase.Grid && !rep); for (int i = 0; i < 5; i++) lamps[i].EnableInClassList("on", i < s.lit); cue.Show(s.cue && !rep); Pit(rep);
             var me = M(s.car.x, s.car.z); meDot.style.translate = new Translate(me.x, me.y); hudT += dt; if (hudT < .05f) return; hudT = 0;
             var c = s.car; Set(speed, RoundToInt(Abs(c.v) * 3.6f).ToString()); Set(gear, s.GearText); thr.style.height = Length.Percent(c.thr * 100); brk.style.height = Length.Percent(c.brk * 100); ers.style.width = Length.Percent(c.ers * 100); ers.style.backgroundColor = s.boosting ? U.Hex("#ffd400") : U.Hex("#27f4d2"); Set(ersT, Sim.ErsName[s.ersMode] + (s.harvesting ? " +" : s.deploy > 0 ? " -" : ""));
             Set(aero, s.tow > .15f ? "SLIPSTREAM" : s.straightMode ? "STRAIGHT MODE" : ""); int l = RoundToInt(Clamp01((s.rpm - 9600) / 3100) * 15); if (l >= 15 && FloorToInt(Time.unscaledTime * 12) % 2 == 1) l = 0; if (l != lit) { lit = l; leds.MarkDirtyRepaint(); }
             if (s.rivals != null) { if (s.phase != Phase.Done) Set(pos, $"{s.rivals.Position}/{s.rivals.cars.Count + 1}"); for (int i = 0; i < dots.Count; i++) { var q = s.rivals.cars[i]; var d = M(-q.pos.x, q.pos.z); dots[i].style.translate = new Translate(d.x, d.y); dots[i].Show(!q.gone); } }
             Set(lap, $"{Min(s.lap, s.totalLaps)}/{s.totalLaps}"); Set(time, s.LapTime > 0 ? U.Time(s.LapTime) : "0:00.000"); time.style.color = s.lapInvalid ? U.Hex("#ff5a50") : Color.white; Set(last, s.laps.Count > 0 ? U.Time(s.laps[^1].t) : "-"); Set(best, s.best > 0 ? U.Time(s.best) : "-");
             var C = Compound.All[s.tyre]; Set(tyC, s.tyre); tyC.style.color = C.color; Set(tyT, RoundToInt(s.temp) + "°"); tyT.style.color = s.temp < C.lo ? U.Hex("#6fb6ff") : s.temp > C.hi ? U.Hex("#ff6a5e") : U.Hex("#3dff7a"); Set(tyW, $"{RoundToInt(s.wear * 100)}% worn"); tyW.style.color = s.wear > .75f ? U.Hex("#ff6a5e") : U.Hex("#d6d6e0");
-            Set(dmg, s.wingGone ? "NO FRONT WING" : s.Wing ? $"WING {Min(100, RoundToInt((s.dmgL + s.dmgR) * 100))}%" : ""); Set(box, s.InPit ? $"PIT {Max(0, s.stopT):0.0}s" : s.boxReq != null ? $"BOX {s.boxReq}" : "");
+            Set(dmg, s.wingGone ? "NO FRONT WING" : s.Wing ? $"WING {Min(100, RoundToInt((s.dmgL + s.dmgR) * 100))}%" : ""); Set(box, s.InPit ? $"PIT {Max(0, s.stopT):0.0}s" : s.boxReq != null ? $"BOX {s.boxReq}" : ""); Set(boxT, s.boxReq != null ? $"BOX {s.boxReq}" : "BOX"); boxT.parent.EnableInClassList("called", s.boxReq != null);
             var dl = rep ? null : s.Delta(); Set(delta, dl is { } v ? $"{(v < 0 ? "-" : "+")}{Abs(v):0.00}" : ""); delta.Show(dl != null); if (dl is { } w) delta.style.color = w < 0 ? U.Hex("#3dff7a") : U.Hex("#ff8a3d");
             var tg = s.lap == 1 ? s.standT : s.flyT; int m = Array.FindIndex(tg, x => s.LapTime <= x); Set(target, s.ai ? "AI DEMO" : m < 0 ? "" : $"{Medals.Name[m]} {U.Time(tg[m])}"); target.Show(target.text != ""); if (m >= 0) target.style.color = Medals.Col[m]; if (s.challenge != null) Set(chal, $"{s.challenge.title}: {s.ChallengeLive()}");
         }
