@@ -32,7 +32,7 @@ async function grow(K, seed) {
   const { Tree } = await import('/ez/build/ez-tree.es.js'), g = new T.Group();
   for (let i = 0; i < (K.mix || 1); i++) { const t = new Tree(); t.loadPreset(K.tree); t.options.seed = seed * 1373 + 7 + i * 511; if (K.set) K.set(t.options); t.generate(); if (K.sq) t.scale.set(K.sq, 1, K.sq); t.rotation.y = i * 2.1; if (i) t.scale.multiplyScalar(.9); g.add(t); } return g;   // several grown into one make a full crown
 }
-const VIEWS = 4, CELL = 512, SS = 4;
+const VIEWS = 4, CELL = 1024, SS = 3;      // phones get half of it, see Importers in ProjectSetup.cs
 async function run() {
   const K = KINDS[job], R = new T.WebGLRenderer({ antialias: false, alpha: true, preserveDrawingBuffer: true }), gl = R.getContext(); R.domElement.addEventListener('webglcontextlost', () => log('graphics chip gave up')); const info = gl.getExtension('WEBGL_debug_renderer_info'); if (info && !/D3D11|Metal|OpenGL/.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL))) await log('no graphics chip');
   const scan = K.f && (await new GLTFLoader().loadAsync(`/src/${K.f}/${K.f}.gltf`)).scene, sc = new T.Scene(), pivot = new T.Group(); sc.add(pivot); let mats = [], size, tris = 0, built = -1;
@@ -57,13 +57,13 @@ c.rgb *= vc * tint; vec3 N = normalize(gl_FrontFacing ? n : -n);
   if (mode == 0) gl_FragColor = vec4(pow(clamp(c.rgb, 0., 1.), vec3(1. / 2.2)), 1.);
   else if (mode == 1) gl_FragColor = vec4((mat3(viewMatrix) * N) * .5 + .5, 1.);
   else if (mode == 2) gl_FragColor = vec4(gl_FragCoord.z, 0., 0., 1.);
-  else { vec4 p = L * vec4(w + N * .02 + ld * .05, 1.); vec3 q = p.xyz * .5 + .5; float s = 0.; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) s += step(q.z - .0012, texture2D(sm, q.xy + vec2(x, y) / 1024.).r) / 9.; gl_FragColor = vec4(vec3(s * (.35 + .65 * abs(dot(N, ld)))), 1.); } }` });
+  else { vec4 p = L * vec4(w + N * .02 + ld * .05, 1.); vec3 q = p.xyz * .5 + .5; float s = 0.; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) s += step(q.z - .0012, texture2D(sm, q.xy + vec2(x, y) / 2048.).r) / 9.; gl_FragColor = vec4(vec3(s * (.35 + .65 * abs(dot(N, ld)))), 1.); } }` });
       mats.push(mat); const q = new T.Mesh(o.geometry, mat); q.matrixAutoUpdate = false; q.matrix.copy(M0).multiply(o.matrixWorld); alb.add(q);
     }
     pivot.add(alb);
   };
   await prepare(0);
-  const W = K.w, H = K.h * 1.02, cw = Math.round(CELL * Math.min(1, W / H) / 4) * 4, ch = Math.round(CELL * Math.min(1, H / W) / 4) * 4, rt = new T.WebGLRenderTarget(cw * SS, ch * SS, { type: T.UnsignedByteType, colorSpace: T.NoColorSpace }), sh = new T.WebGLRenderTarget(1024, 1024, { type: T.FloatType, minFilter: T.NearestFilter, magFilter: T.NearestFilter });
+  const W = K.w, H = K.h * 1.02, cw = Math.round(CELL * Math.min(1, W / H) / 4) * 4, ch = Math.round(CELL * Math.min(1, H / W) / 4) * 4, rt = new T.WebGLRenderTarget(cw * SS, ch * SS, { type: T.UnsignedByteType, colorSpace: T.NoColorSpace }), sh = new T.WebGLRenderTarget(2048, 2048, { type: T.FloatType, minFilter: T.NearestFilter, magFilter: T.NearestFilter });
   const cam = new T.OrthographicCamera(-W / 2, W / 2, H, 0, .1, 200), lc = new T.OrthographicCamera(-1, 1, 1, -1, 1, 120), rad = Math.hypot(K.w, K.h, K.w) / 2 + .3; Object.assign(lc, { left: -rad, right: rad, top: rad, bottom: -rad }); lc.updateProjectionMatrix();
   R.setClearColor(0, 0); R.outputColorSpace = T.LinearSRGBColorSpace; const set = f => mats.forEach(f), big = new Uint8Array(cw * SS * ch * SS * 4), down = (acc, w) => { R.readRenderTargetPixels(rt, 0, 0, cw * SS, ch * SS, big); for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) { let a = 0, b = 0, c = 0, d = 0; for (let j = 0; j < SS; j++) for (let i = 0; i < SS; i++) { const o = ((y * SS + j) * cw * SS + x * SS + i) * 4; if (big[o + 3] > 0) { a += big[o]; b += big[o + 1]; c += big[o + 2]; d++; } } const q = (y * cw + x) * 4; if (d) { acc[q] += a / d * w; acc[q + 1] += b / d * w; acc[q + 2] += c / d * w; } if (w === 1) acc[q + 3] = d / SS / SS * 255; } };
   const sheet = (n) => { const c = document.createElement('canvas'); c.width = cw * VIEWS; c.height = ch; return c; }, A = sheet(), B = sheet();

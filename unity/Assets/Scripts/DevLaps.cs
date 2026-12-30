@@ -12,7 +12,8 @@ namespace Pitwall
     ///   races:(first circuit):(last circuit):(laps)  the demo driver among nine opponents in every mode: places, contacts, times</summary>
     public partial class DevTour
     {
-        const float Tock = 1 / 60f;
+        /// <summary>-hz 144: as on a faster screen</summary>
+        static readonly float Tock = 1 / Num(Cmd("-hz"), 60);
         IEnumerator Circuit(int i) { var o = Store.Opt; o.track = i; o.laps = 3; o.rivals = 0; o.weather = "dry"; o.gfx = 0; A.Drive(null); yield return Ready(); A.race.paused = true; }
         IEnumerator AllLaps(int from, int to, int laps)
         {

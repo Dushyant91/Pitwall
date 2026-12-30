@@ -23,6 +23,8 @@ Shader "PW/Flat"
             HLSLPROGRAM
             #pragma vertex vert
             #pragma fragment frag
+            // phones: the plain picture and the rich one (PWCommon.hlsl). A PC build leaves the last two out (OneLook in ProjectSetup.cs)
+            #pragma multi_compile _ PW_RICH
             #include "PWCommon.hlsl"
             TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
             CBUFFER_START(UnityPerMaterial)

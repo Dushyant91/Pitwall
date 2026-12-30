@@ -88,7 +88,26 @@ namespace Pitwall
         public void Helmet(bool on) { if (helmet.gameObject.activeSelf != on) helmet.gameObject.SetActive(on); dash.On(!on); }
         /// <summary>your best lap, as a see-through car</summary>
         public static GameObject Ghost(Material m) { Load(); var o = new GameObject("Ghost"); Piece("far2", o.transform, m, ShadowCastingMode.Off); return o; }
-        public void Dispose() { UnityEngine.Object.Destroy(root); UnityEngine.Object.Destroy(skin); dash.Dispose(); }
+        /// <summary>the best graphics on a PC: clean mirrors that show what is behind the car (the surroundings filmed by Film.cs)</summary>
+        public void Mirrors()
+        {
+            var v = new List<Vector3>(); var n = new List<Vector3>(); var glass = new List<int>(); var rim = new List<int>(); const int E = 28;
+            for (int i = 0; i < 2; i++)
+            {
+                // the two housings are not quite alike
+                float s = i * 2 - 1; var at = i == 0 ? new Vector3(-.3005f, .6875f, .7075f) : new Vector3(.3185f, .6875f, .7085f); var face = new Vector3(-s * .385f, 0, -.923f).normalized; var side = Vector3.Cross(Vector3.up, face).normalized; at += face * .009f;
+                var seen = (new Vector3(0, def.cockpitY, def.cockpitZ) - at).normalized; var aim = (seen + new Vector3(s * .13f, -.035f, -1).normalized).normalized;       // how the driver has set them: along the side of the car, the horizon a little above the middle
+                Vector2 Edge(int k, float x, float y) { float a = k * 2 * Mathf.PI / E, c = Mathf.Cos(a), q = Mathf.Sin(a); return new Vector2(Mathf.Sign(c) * Mathf.Pow(Mathf.Abs(c), .42f) * x, Mathf.Sign(q) * Mathf.Pow(Mathf.Abs(q), .42f) * y); }
+                int m = v.Count; v.Add(at); n.Add(aim); for (int k = 0; k < E; k++) { var e = Edge(k, .0325f, .0205f); v.Add(at + side * e.x + Vector3.up * e.y); n.Add((aim + side * e.x * 3.2f + Vector3.up * e.y * 2.4f).normalized); }
+                for (int k = 0; k < E; k++) { glass.Add(m); glass.Add(m + 1 + k); glass.Add(m + 1 + (k + 1) % E); }
+                int r = v.Count; for (int k = 0; k < E; k++) { var a = Edge(k, .0325f, .0205f); var b = Edge(k, .0368f, .0245f); v.Add(at + side * a.x + Vector3.up * a.y + face * .0006f); n.Add((face - side * a.x * 14 - Vector3.up * a.y * 14).normalized); v.Add(at + side * b.x + Vector3.up * b.y - face * .0010f); n.Add((face + side * b.x * 14 + Vector3.up * b.y * 14).normalized); }
+                for (int k = 0; k < E; k++) { int a = r + k * 2, b = r + (k + 1) % E * 2; rim.Add(a); rim.Add(a + 1); rim.Add(b); rim.Add(b); rim.Add(a + 1); rim.Add(b + 1); }
+            }
+            var x = new Mesh { name = "mirrors", subMeshCount = 2 }; x.SetVertices(v); x.SetNormals(n); var white = new Color[v.Count]; for (int k = 0; k < white.Length; k++) white[k] = Color.white; x.SetColors(white); x.SetTriangles(glass, 0); x.SetTriangles(rim, 1); x.RecalculateBounds(); looking = x;
+            var o = new GameObject("mirrors"); o.transform.SetParent(root.transform, false); o.AddComponent<MeshFilter>().sharedMesh = x; var w = o.AddComponent<MeshRenderer>(); w.sharedMaterials = new[] { Paint(new Color(.93f, .94f, .95f), .985f, 1, 0), Paint(new Color(.03f, .03f, .032f), .42f, 0, 0) }; w.shadowCastingMode = ShadowCastingMode.Off; foreach (var q in w.sharedMaterials) q.SetFloat("_Plain", 2);
+        }
+        Mesh looking;
+        public void Dispose() { UnityEngine.Object.Destroy(root); UnityEngine.Object.Destroy(skin); if (looking) { foreach (var q in root.transform.Find("mirrors").GetComponent<MeshRenderer>().sharedMaterials) UnityEngine.Object.Destroy(q); UnityEngine.Object.Destroy(looking); } dash.Dispose(); }
     }
 
     /// <summary>An opponent's car: one piece in three grades of detail. Wheels turn and steer and the body leans in the shader.</summary>

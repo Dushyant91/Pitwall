@@ -7,6 +7,7 @@ Shader "PW/Line"
         _Speed ("Speed of the car, m/s", Float) = 0
         _Alpha ("How solid", Float) = 0.6
         _Bias ("Depth bias", Float) = -2
+        [HideInInspector] _SrcA ("", Float) = 0
     }
     SubShader
     {
@@ -14,13 +15,15 @@ Shader "PW/Line"
         Pass
         {
             Tags { "LightMode"="UniversalForward" }
-            Cull Off ZWrite Off Blend SrcAlpha OneMinusSrcAlpha, Zero OneMinusSrcAlpha Offset [_Bias], [_Bias]
+            Cull Off ZWrite Off Blend SrcAlpha OneMinusSrcAlpha, [_SrcA] OneMinusSrcAlpha Offset [_Bias], [_Bias]
             HLSLPROGRAM
             #pragma vertex vert
             #pragma fragment frag
+            // phones: the plain picture and the rich one (PWCommon.hlsl). A PC build leaves the last two out (OneLook in ProjectSetup.cs)
+            #pragma multi_compile _ PW_RICH
             #include "PWCommon.hlsl"
             CBUFFER_START(UnityPerMaterial)
-                float _Speed, _Alpha, _Bias;
+                float _Speed, _Alpha, _Bias, _SrcA;
             CBUFFER_END
             struct A { float3 p : POSITION; float3 q : TEXCOORD0; };      // q: across the line -1 to 1, the speed of this point (m/s), metres along the lap
             struct V { float4 h : SV_POSITION; float3 q : TEXCOORD0; float3 w : TEXCOORD1; };

@@ -41,7 +41,7 @@ namespace Pitwall
         }
         public static VisualElement Field(string name, VisualElement e) => Box("field", Txt(name, "cap"), e);
         public static VisualElement Stat(string name, string v, string cls = "") => Box("stat " + cls, Txt(name, "cap"), Txt(v, "stat-v"));
-        public static ScrollView Scroll(string cls, params VisualElement[] kids) { var s = Cls(new ScrollView(ScrollViewMode.Vertical), cls); s.verticalScrollerVisibility = ScrollerVisibility.Hidden; s.horizontalScrollerVisibility = ScrollerVisibility.Hidden; s.touchScrollBehavior = ScrollView.TouchScrollBehavior.Clamped; foreach (var k in kids) if (k != null) s.Add(k); return s; }
+        public static ScrollView Scroll(string cls, params VisualElement[] kids) { var s = Cls(new ScrollView(ScrollViewMode.Vertical), cls); s.verticalScrollerVisibility = ScrollerVisibility.Hidden; s.horizontalScrollerVisibility = ScrollerVisibility.Hidden; s.touchScrollBehavior = ScrollView.TouchScrollBehavior.Clamped; if (Desk.On) { s.verticalScrollerVisibility = ScrollerVisibility.Auto; s.mouseWheelScrollSize = 60; } foreach (var k in kids) if (k != null) s.Add(k); return s; }
         public static void Show(this VisualElement e, bool on) => e.style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
         public static VisualElement Bg(this VisualElement e, Color c) { e.style.backgroundColor = c; return e; }
         public static VisualElement Edge(this VisualElement e, Color c) { e.style.borderLeftColor = e.style.borderRightColor = e.style.borderTopColor = e.style.borderBottomColor = c; return e; }

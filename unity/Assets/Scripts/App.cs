@@ -13,7 +13,7 @@ namespace Pitwall
     /// <summary>The app: starts everything, switches between screens, and keeps the picture smooth.</summary>
     public class App : MonoBehaviour
     {
-        public static App I; public static bool Dev => Application.identifier.EndsWith(".dev") || Application.platform == RuntimePlatform.WindowsPlayer; public Camera cam; public Sound sound; public Race race; public Stage stage; public VisualElement safe, wide; UIDocument doc; Hud hud; VisualElement toast; Action back; Menus menus; Learn learn; UniversalRenderPipelineAsset pipe;
+        public static App I; public static bool Dev => Application.identifier.EndsWith(".dev") || Application.platform == RuntimePlatform.WindowsPlayer && Application.productName.EndsWith(" Dev"); public Camera cam; public Sound sound; public Race race; public Stage stage; public VisualElement safe, wide; UIDocument doc; Hud hud; VisualElement toast; Action back; Menus menus; Learn learn; UniversalRenderPipelineAsset pipe;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)] static void Boot()
         {
@@ -22,13 +22,13 @@ namespace Pitwall
         }
         void Awake()
         {
-            I = this; EnhancedTouchSupport.Enable(); Application.targetFrameRate = 60; Phone.Hertz();
+            I = this; EnhancedTouchSupport.Enable(); Application.targetFrameRate = 60; Phone.Hertz(); if (Desk.On) { QualitySettings.vSyncCount = 1; Application.targetFrameRate = -1; }      // a PC draws as often as its screen shows pictures
             // Android's Back swipe goes down and up within one frame: asking a key "pressed this frame?" misses the first one, listening for it does not
             esc = new InputAction("Back", InputActionType.Button, "<Keyboard>/escape"); esc.performed += _ => backKey = true; esc.Enable();
             pipe = Instantiate((UniversalRenderPipelineAsset)GraphicsSettings.currentRenderPipeline); QualitySettings.renderPipeline = pipe;
-            var c = new GameObject("Camera"); DontDestroyOnLoad(c); cam = c.AddComponent<Camera>(); c.AddComponent<AudioListener>(); c.AddComponent<Limiter>(); cam.allowHDR = false; cam.backgroundColor = new Color(.027f, .027f, .043f, 0); Lens.Hook(cam); cam.GetUniversalAdditionalCameraData().renderPostProcessing = false;
+            var c = new GameObject("Camera"); DontDestroyOnLoad(c); cam = c.AddComponent<Camera>(); c.AddComponent<AudioListener>(); c.AddComponent<Limiter>(); cam.allowHDR = false; cam.backgroundColor = new Color(.027f, .027f, .043f, 0); Lens.Hook(cam); Film.Hook(cam); cam.GetUniversalAdditionalCameraData().renderPostProcessing = false;
             sound = new GameObject("Sound").AddComponent<Sound>(); DontDestroyOnLoad(sound.gameObject); Ui.Click = sound.Blip;
-            doc = gameObject.AddComponent<UIDocument>(); doc.panelSettings = Instantiate(Resources.Load<PanelSettings>("ui/Panel")); doc.panelSettings.scaleMode = PanelScaleMode.ConstantPixelSize; var r = doc.rootVisualElement; r.styleSheets.Add(Resources.Load<StyleSheet>("ui/App")); r.AddToClassList("root"); r.pickingMode = PickingMode.Ignore; wide = Ui.Box("full"); safe = Ui.Box("full"); wide.pickingMode = safe.pickingMode = PickingMode.Ignore; r.Add(wide); r.Add(safe); Fit();
+            doc = gameObject.AddComponent<UIDocument>(); doc.panelSettings = Instantiate(Resources.Load<PanelSettings>("ui/Panel")); doc.panelSettings.scaleMode = PanelScaleMode.ConstantPixelSize; var r = doc.rootVisualElement; r.styleSheets.Add(Resources.Load<StyleSheet>("ui/App")); r.AddToClassList("root"); r.EnableInClassList("desk", Desk.On); r.pickingMode = PickingMode.Ignore; wide = Ui.Box("full"); safe = Ui.Box("full"); wide.pickingMode = safe.pickingMode = PickingMode.Ignore; r.Add(wide); r.Add(safe); Fit();
             stage = new Stage(cam); menus = new Menus(this); learn = new Learn(this); Home(); if (Dev) gameObject.AddComponent<DevTour>();
         }
         /// <summary>puts a screen up; `b` is what Android's Back button does there</summary>
@@ -36,26 +36,27 @@ namespace Pitwall
         public void OnBack(Action b) => back = b;
         void Quality(bool racing)
         {
-            int g = racing ? Store.Opt.gfx : 1; pipe.renderScale = resMax = racing ? new[] { .6f, .75f, 1f }[g] : 1; resMin = g == 2 ? .65f : .5f; pipe.msaaSampleCount = g == 0 ? 2 : 4; pipe.shadowDistance = racing ? g == 0 || g == 1 && race.track.night ? 0 : g == 1 ? 70 : 110 : 20; Fx.Near = g == 0 ? new Vector2(0, 26) : g == 1 ? new Vector2(12, 48) : new Vector2(45, 140); Lens.On = g > 0; if (racing) Track.Filter(new[] { 3, 4, 8 }[g]); Smoke.Most = g == 0 ? 48 : g == 1 ? 120 : 260;
-            pipe.shadowCascadeCount = 2; pipe.cascade2Split = racing && pipe.shadowDistance > 1 ? 15 / pipe.shadowDistance : .5f; pipe.mainLightShadowmapResolution = g == 2 && !Application.isMobilePlatform ? 4096 : 2048;      // a fine shadow map around the car, a coarse one for the rest
-            perfT = 0; perfN = 0; good = bad = hold = judge = nap = rest = trial = 0; ease = late = easeNext = fresh = 0; easeEnd = -9; easeVain = easeRow = 0; holdFor = 25; if (racing) pipe.renderScale = Mathf.Min(resMax, Found(g)); cap = Mathf.Min(resMax, pipe.renderScale + .1f); if (racing && g == 2 && Application.isMobilePlatform && !fixedSharp) { napFrom = pipe.renderScale; pipe.renderScale = .45f; nap = 3; }      // Best: wake the graphics chip while the start lights are on, not in the first corner
+            // a PC's graphics chip does more: its lowest level has the reach of the phone's middle one, its middle one is the phone's best, and the best one is made for PCs (Film.cs)
+            int lv = racing ? Store.Opt.gfx : 1, g = Desk.On && racing ? Mathf.Min(2, lv + 1) : lv; bool film = racing && Film.On, dim = racing && !Desk.On && race.track.night; pipe.renderScale = resMax = racing ? (Desk.On ? new[] { .75f, .9f, 1f } : new[] { .6f, .70f, 1f })[lv] : 1; if (Dev && racing && DevTour.Arg("max") is { } most) pipe.renderScale = resMax = float.Parse(most, System.Globalization.CultureInfo.InvariantCulture); resMin = lv == 2 ? .65f : .5f; pipe.msaaSampleCount = g == 0 ? 2 : 4; pipe.shadowDistance = racing ? g == 0 || g == 1 && race.track.night ? 0 : film ? 260 : g == 1 ? 70 : dim ? 45 : 110 : 20; Fx.Near = g == 0 ? new Vector2(0, 26) : g == 1 ? new Vector2(12, 48) : film ? new Vector2(80, 260) : new Vector2(45, 140); Lens.On = g > 0 && !film; Lens.Swift = racing && lv == (Desk.On ? 1 : 2) && !(Dev && DevTour.Arg("blur") == "0"); if (racing) Track.Filter(new[] { 3, 4, 8 }[g]); Smoke.Most = g == 0 ? 48 : g == 1 ? 120 : film ? 480 : 260;
+            pipe.shadowCascadeCount = film ? 4 : dim ? 1 : 2; pipe.cascade4Split = new Vector3(.05f, .16f, .42f); pipe.cascade2Split = racing && pipe.shadowDistance > 1 ? 15 / pipe.shadowDistance : .5f; pipe.mainLightShadowmapResolution = g == 2 && !Application.isMobilePlatform ? 4096 : 2048;      // a fine shadow map around the car, a coarse one for the rest; at night a phone only has the first
+            perfT = 0; perfN = 0; good = bad = hold = judge = nap = rest = trial = 0; ease = late = easeNext = fresh = 0; easeEnd = -9; easeVain = easeRow = 0; holdFor = 25; if (racing) pipe.renderScale = Mathf.Min(resMax, lv == 2 && Application.isMobilePlatform ? Mathf.Max(resMin, Found(lv) - .05f) : Found(lv)); cap = Mathf.Min(resMax, pipe.renderScale + .1f); if (racing && g > 0 && Application.isMobilePlatform && !fixedSharp) { napFrom = pipe.renderScale; pipe.renderScale = .45f; nap = 3; }      // wake the graphics chip while the start lights are on, not in the first corner
             easing = Application.isMobilePlatform && !(Dev && DevTour.Arg("ease") == "0"); secs = lates = "";
         }
         public void Home() { Leave(); stage.Show(true); Quality(false); menus.Home(); }
         public void Setup(int tab = 0) { Leave(); stage.Show(true); Quality(false); menus.Setup(tab); }
         public void OpenLearn(string chapter = null) { Leave(); stage.Show(true); Quality(false); learn.Open(chapter); }
-        void Leave() { load++; if (race != null) { Remember(); race.Dispose(); race = null; hud = null; } Hud.Sensors(false); sound.quiet = true; }
+        void Leave() { load++; Film.Use(false, pipe); if (race != null) { Remember(); race.Dispose(); race = null; hud = null; } Hud.Sensors(false); sound.quiet = true; }
         int load;
         public void Drive(Challenge ch = null, bool demo = false) { Leave(); int id = load; StartCoroutine(Load(ch, demo, id)); }
         IEnumerator Load(Challenge ch, bool demo, int id)
         {
-            stage.Show(false); cam.clearFlags = CameraClearFlags.SolidColor; cam.cullingMask = 0; race = new Race(Store.Opt, ch, demo, cam, sound); var t = Content.I.tracks[race.opt.track]; var bar = Ui.Box("bar-in").Bg(U.Hex("#e10600")); var hold = Ui.Box("bar-bg", bar); hold.style.width = 330; hold.style.marginTop = 14; hold.style.marginBottom = 16;
+            stage.Show(false); cam.clearFlags = CameraClearFlags.SolidColor; cam.cullingMask = 0; Film.Use(Desk.On && Store.Opt.gfx == 2, pipe, Store.Opt.gfx > 0); race = new Race(Store.Opt, ch, demo, cam, sound); var t = Content.I.tracks[race.opt.track]; var bar = Ui.Box("bar-in").Bg(U.Hex("#e10600")); var hold = Ui.Box("bar-bg", bar); hold.style.width = 330; hold.style.marginTop = 14; hold.style.marginBottom = 16;
             Screen_(Ui.Box("full").Bg(U.Hex("#07070b")), Ui.Box("full center", Ui.Map(t, "loadmap", Color.white, 3), Ui.Txt(t.gp, "h2"), Ui.Txt(t.circuit, "p"), hold, Ui.Btn("Cancel", "", () => Setup())), () => Setup()); safe.Q(className: "loadmap").style.width = 170; safe.Q(className: "loadmap").style.height = 130; yield return null; yield return null; if (id != load) yield break;
             var it = race.Load(p => bar.style.width = Length.Percent(p * 100)); float t0 = Time.realtimeSinceStartup;
             while (true)
             {
                 if (id != load) yield break;      // left while loading: the half-built circuit is already gone
-                bool more; try { more = it.MoveNext(); } catch (Exception e) { Debug.LogException(e); if (id == load) { Leave(); Screen_(Ui.Box("full").Bg(U.Hex("#07070b")), Ui.Box("full center", Ui.Txt("This circuit could not be loaded.", "h3"), Ui.Txt("Your phone may be low on memory. Close other apps and try again.", "p"), Ui.Btn("Back", "red", () => Setup())), () => Setup()); } yield break; }
+                bool more; try { more = it.MoveNext(); } catch (Exception e) { Debug.LogException(e); if (id == load) { Leave(); Screen_(Ui.Box("full").Bg(U.Hex("#07070b")), Ui.Box("full center", Ui.Txt("This circuit could not be loaded.", "h3"), Ui.Txt($"Your {Desk.Say("phone", "PC")} may be low on memory. Close other apps and try again.", "p"), Ui.Btn("Back", "red", () => Setup())), () => Setup()); } yield break; }
                 if (id != load) yield break; if (!more) break; yield return it.Current;
             }
             hud = new Hud(race); race.hud = hud; race.ShowPause = _ => menus.Pause(); race.ShowResult = () => menus.Result(); cam.cullingMask = ~0; Quality(true); if (race.opt.steer == 1) Hud.Sensors(true); Screen_(null, hud.root, () => race.Pause(true)); race.sim.Restart(); Debug.Log($"PW loaded {t.id} in {Time.realtimeSinceStartup - t0:0.0} s: {race.opt.mode} {race.opt.weather} {race.opt.tyre}, {race.opt.rivals} rivals, {race.opt.laps} laps, steering {race.opt.steer}, aids {race.opt.aids}");
@@ -74,6 +75,7 @@ namespace Pitwall
         void Update()
         {
             float real = Time.unscaledDeltaTime, dt = Mathf.Min(.05f, real); Fit();
+            if (Desk.On) { Desk.Tick(real, race is { ready: true, paused: false }); if ((race == null || race.paused || !race.ready) && Desk.Back(race is { paused: true, replay: null, photo: null } && race.sim.phase != Phase.Done)) backKey = true; }
             if (backKey) { backKey = false; back?.Invoke(); }
             if (race is { ready: true } && hud != null) { race.Tick(dt * DevTour.Speed); if (race != null) { hud.Tick(dt); menus.Tick(); if (!race.paused || race.replay != null) Tune(real); else if (ease > 0) { ease = 0; pipe.renderScale = easeFrom; } } } else if (race == null) { stage.Tick(dt); learn.Tick(dt); }
             Rest(race == null || race is { paused: true, replay: null, photo: null });
@@ -82,14 +84,14 @@ namespace Pitwall
         /// <summary>Menus and a paused race need no more than every second frame, which saves battery, except around a touch, so that lists scroll smoothly. The screen stays on during a race only.</summary>
         void Rest(bool rest)
         {
-            if (UnityEngine.InputSystem.EnhancedTouch.Touch.activeTouches.Count > 0) busy = Time.unscaledTime + 1.5f; OnDemandRendering.renderFrameInterval = rest && Time.unscaledTime > busy ? 2 : 1;
+            if (UnityEngine.InputSystem.EnhancedTouch.Touch.activeTouches.Count > 0) busy = Time.unscaledTime + 1.5f; OnDemandRendering.renderFrameInterval = rest && Time.unscaledTime > busy && !Desk.On ? 2 : 1;
             if (awake == rest) { awake = !rest; Screen.sleepTimeout = rest ? SleepTimeout.SystemSetting : SleepTimeout.NeverSleep; }
         }
-        /// <summary>The screens are laid out in units: at least 430 high, and at least 820 wide between the camera cutouts. So a tablet or an open foldable gets a taller sheet, not squeezed pages.</summary>
+        /// <summary>The screens are laid out in units: at least 430 high, and at least 820 wide between the camera cutouts. So a tablet or an open foldable gets a taller sheet, not squeezed pages. On a PC nothing is made for thumbs, so everything is a quarter smaller.</summary>
         void Fit()
         {
             var size = new Vector2(Screen.width, Screen.height); var a = Dev && DevTour.Notch > 0 ? new Rect(size.x * DevTour.Notch, 0, size.x * (1 - 2 * DevTour.Notch), size.y) : Screen.safeArea; if (a == wasSafe && size == wasSize || a.width < 1) return;
-            wasSafe = a; wasSize = size; float k = Mathf.Max(430 / size.y, 820 / a.width); doc.panelSettings.scale = 1 / k; safe.style.left = a.xMin * k; safe.style.right = (size.x - a.xMax) * k; Narrow = Mathf.InverseLerp(940, 820, a.width * k);
+            wasSafe = a; wasSize = size; float k = Desk.On ? Mathf.Max(560 / size.y, 1000 / a.width) : Mathf.Max(430 / size.y, 820 / a.width); doc.panelSettings.scale = 1 / k; safe.style.left = a.xMin * k; safe.style.right = (size.x - a.xMax) * k; Narrow = Mathf.InverseLerp(940, 820, a.width * k);
         }
         /// <summary>a narrow screen shows as much to the sides as a wide one: the view opens up instead (share 1 = fully, .5 = halfway)</summary>
         public static float Wide(float fov, float aspect, float share) => 2 * Mathf.Atan(Mathf.Tan(fov * .5f * Mathf.Deg2Rad) * Mathf.Pow(Mathf.Max(1, 1.9f / aspect), share)) * Mathf.Rad2Deg;
@@ -100,7 +102,7 @@ namespace Pitwall
         void Tune(float real)
         {
             if (real > .5f || fixedSharp) return; if (Dev && real > .0267f && race.sim.raceT < 60) lates += $"{race.sim.raceT:0.0}s/{real * 1000:0} "; if (easing) Ease(real);
-            perfT += real; perfN++; if (perfT < 1) return; float fps = perfN / perfT, s = pipe.renderScale; perfT = 0; perfN = 0;
+            perfT += real; perfN++; if (perfT < 1) return; float fps = perfN / perfT * 60 / Desk.Aim, s = pipe.renderScale; perfT = 0; perfN = 0;
             if (Dev && race.sim.raceT < 60) secs += $"{fps:0}{(s < resMax - .01f ? $"@{s * 100:0}" : "")} ";
             if (ease <= 0)
             {
@@ -135,10 +137,11 @@ namespace Pitwall
         }
         /// <summary>what this phone managed in the last race, for each graphics level: the next one starts there</summary>
         static readonly float[] found = { 1, 1, 0 };
-        /// <summary>Best starts a phone low and works its way up, and remembers the result when the app is closed: starting at full sharpness meant ten slow seconds</summary>
-        static float Found(int g) => found[g] > 0 ? found[g] : found[g] = Application.isMobilePlatform ? Mathf.Clamp(PlayerPrefs.GetFloat("sharp", .65f), .65f, 1) : 1;
-        void Remember() { if (fixedSharp || race == null || race.sim == null || race.sim.raceT < 15) return; found[Store.Opt.gfx] = ease > 0 ? easeFrom : nap > 0 ? napFrom : pipe.renderScale; if (Store.Opt.gfx == 2 && Application.isMobilePlatform) PlayerPrefs.SetFloat("sharp", found[2]); }
+        /// <summary>Best starts a phone low and works its way up, and remembers the result when the app is closed: starting at full sharpness meant ten slow seconds. A race begins one step below that, as the next circuit may be a heavier one</summary>
+        static float Found(int g) => found[g] > 0 ? found[g] : found[g] = Application.isMobilePlatform && g == 2 ? Mathf.Clamp(PlayerPrefs.GetFloat("sharp2", .65f), .65f, 1) : 1;
+        void Remember() { if (fixedSharp || race == null || race.sim == null || race.sim.raceT < 15) return; found[Store.Opt.gfx] = ease > 0 ? easeFrom : nap > 0 ? napFrom : pipe.renderScale; if (Store.Opt.gfx == 2 && Application.isMobilePlatform) PlayerPrefs.SetFloat("sharp2", found[2]); }
         void OnApplicationPause(bool p) { if (p) Away(); }
+        void OnApplicationQuit() => Desk.End();
         void OnApplicationFocus(bool f) { if (!f) Away(); }
         void Away() { PlayerPrefs.Save(); if (DevTour.Touring) return; if (race is { ready: true, paused: false } && race.sim.phase != Phase.Done) race.Pause(true); }
 

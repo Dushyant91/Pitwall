@@ -45,7 +45,8 @@ def dress(who, a, where, shirt=None, legs=None):
     return a
 
 # ---------- spectators: 4 rows of 32 m, each 2 m high ----------
-def crowd():
+def crowd(seats=None):
+    """seats: a list that takes down who sits where, for the 3D people (people3d.py)"""
     W, H = 4096, 256; px = W / 32; rows = []; ALL = people(); mix = [('sit', .78), ('clap', .08), ('cheer', .08), ('stand', .06)]
     for r in range(4):
         C = np.zeros((H, W, 3), np.float32); A = np.zeros((H, W, 1), np.float32); last = None
@@ -56,9 +57,11 @@ def crowd():
                     kind = mix[np.searchsorted(np.cumsum([m[1] for m in mix]), rs.rand() * .999)][0]; L = ALL[kind]; who, a, where = L[rs.randint(len(L))]
                     while who == last: who, a, where = L[rs.randint(len(L))]
                     last = who
-                    if rs.rand() < .66: a = dress(who, a, where, SHIRT[rs.randint(len(SHIRT))], [None, '#23262e', '#8d8168', '#31415c'][rs.randint(4)])
-                    if rs.rand() < .5: a = a[:, ::-1]
-                    k = px / P0 * rs.uniform(.94, 1.05); p = np.dstack([a[..., :3] * a[..., 3:], a[..., 3]]); p = cv2.resize(p, (round(p.shape[1] * k), round(p.shape[0] * k)), interpolation=cv2.INTER_AREA); p[..., :3] *= rs.uniform(.86, 1.10) * (1 if lay else .74)
+                    clothes = (None, None); n = next(i for i, q in enumerate(L) if q[1] is a)
+                    if rs.rand() < .66: clothes = SHIRT[rs.randint(len(SHIRT))], [None, '#23262e', '#8d8168', '#31415c'][rs.randint(4)]; a = dress(who, a, where, *clothes)
+                    turned = rs.rand() < .5; k = px / P0 * rs.uniform(.94, 1.05); a = a[:, ::-1] if turned else a
+                    if seats is not None: seats.append((r, lay, x, who, kind, n, turned, k * P0 / px, *clothes))
+                    p = np.dstack([a[..., :3] * a[..., 3:], a[..., 3]]); p = cv2.resize(p, (round(p.shape[1] * k), round(p.shape[0] * k)), interpolation=cv2.INTER_AREA); p[..., :3] *= rs.uniform(.86, 1.10) * (1 if lay else .74)
                     foot = H + round(.05 * px) - (0 if lay else round(.10 * px)); y0 = foot - p.shape[0]; p = p[max(0, -y0):p.shape[0] - max(0, foot - H)]; y0 = max(0, y0); at = (round(x * px) - p.shape[1] // 2 + np.arange(p.shape[1])) % W; q = p[..., 3:]
                     C[y0:y0 + len(p), at] = p[..., :3] + C[y0:y0 + len(p), at] * (1 - q); A[y0:y0 + len(p), at] = q + A[y0:y0 + len(p), at] * (1 - q)
                 x += rs.uniform(.47, .56)
@@ -107,13 +110,30 @@ STY = {
     'stone':   dict(kind='arch', wall='#dccfae', frame='#6a5a42', w=.34, h=.58, base=.18, lit=.4), 'hotel': dict(kind='balcony', wall='#f2f1ee', frame='#d9dadb', w=.82, h=.72, base=.05, lit=.6), 'villa': dict(kind='shutter', wall='#f0e4c8', frame='#efe9da', w=.34, h=.56, base=.22, lit=.4, shut='#6f7f64'),
     'mbs':     dict(kind='curtain', wall='#b8bdc4', frame='#6b737d', w=.90, h=.78, base=.10, lit=.8), 'gold': dict(kind='curtain', wall='#a8842f', frame='#7a5c1c', w=.93, h=.80, base=.10, lit=.7), 'shed': dict(kind='shed', wall='#e3e5e6', frame='#5b6168', w=.86, h=.34, base=.52, lit=.3), 'house': dict(kind='shutter', wall='#f3efe6', frame='#f4f2ec', w=.32, h=.46, base=.32, lit=.5, shut='#6b6f66'),
 }
+# only for a PC, where every building of Monaco gets a front of its own (Town.cs): white towers with balconies all round, concrete grids with loggias, painted houses with shutters, rich old fronts
+STY |= {
+    'terrace': dict(kind='terrace', wall='#f3f2ee', frame='#c9cccd', w=.90, h=.76, base=.045, lit=.55), 'grid': dict(kind='grid', wall='#dfdad0', frame='#5a5f64', w=.80, h=.70, base=.05, lit=.5),
+    'pastel': dict(kind='shutter', wall='#f4efe6', frame='#f2efe8', w=.33, h=.62, base=.16, lit=.45, shut='#4f7f86'), 'belle': dict(kind='belle', wall='#f3ecdd', frame='#efe9dc', w=.36, h=.66, base=.10, lit=.5)}
+def high(name, h): cv2.imwrite(os.path.join(OUT, f'f_{name}_h.png'), (np.clip(h, 0, 1) * 255 + .5).astype(np.uint8), [cv2.IMWRITE_PNG_COMPRESSION, 9])      # how far each point stands out: .5 is the wall, .1 more is 20 cm. Only a PC uses it (PWWorld.shader)
 def front(name, q, seed):
-    r = np.random.RandomState(seed); N = 1024; S = 2; n = 8; c = N * S / n; wall = Image.new('RGB', (N * S, N * S), q['wall']); d = ImageDraw.Draw(wall); hmap = Image.new('L', wall.size, 128); hd = ImageDraw.Draw(hmap); gl = Image.new('L', wall.size, 0); gd = ImageDraw.Draw(gl); lit = Image.new('RGB', wall.size, 0); ld = ImageDraw.Draw(lit); K = q['kind']
+    r = np.random.RandomState(seed); N = 2048; S = 1; n = 8; c = N * S / n; wall = Image.new('RGB', (N * S, N * S), q['wall']); d = ImageDraw.Draw(wall); hmap = Image.new('L', wall.size, 128); hd = ImageDraw.Draw(hmap); gl = Image.new('L', wall.size, 0); gd = ImageDraw.Draw(gl); lit = Image.new('RGB', wall.size, 0); ld = ImageDraw.Draw(lit); K = q['kind']
     def shade(h, k): v = np.clip(hexc(h) * k, 0, 1) * 255; return tuple(int(e) for e in v)
     for j in range(n):
         for i in range(n):
-            x, y = i * c, j * c; w, h = q['w'] * c, q['h'] * c; x0, x1 = x + (c - w) / 2, x + (c + w) / 2; y1 = y + c * (1 - q['base']); y0 = y1 - h; panes = {'curtain': 2, 'wide': 3, 'pair': 2, 'balcony': 2 if q['w'] < .6 else 4, 'shutter': 2, 'arch': 2, 'shed': 5}[K]
+            x, y = i * c, j * c; w, h = q['w'] * c, q['h'] * c; x0, x1 = x + (c - w) / 2, x + (c + w) / 2; y1 = y + c * (1 - q['base']); y0 = y1 - h; panes = {'curtain': 2, 'wide': 3, 'pair': 2, 'balcony': 2 if q['w'] < .6 else 4, 'shutter': 2, 'arch': 2, 'shed': 5, 'terrace': 3, 'grid': 2, 'belle': 2}[K]
             if K == 'shed' and j % 2: continue
+            if K == 'terrace':      # the wall lies back behind the balcony, between two party walls
+                if i % 2 == 0: x0 += c * .07
+                else: x1 -= c * .07
+                w = x1 - x0; hd.rectangle([x, y, x + c, y + c], fill=106); a = x if i % 2 == 0 else x + c; [im.rectangle([a - c * .035, y, a + c * .035, y + c], fill=f) for im, f in ((d, shade(q['wall'], .97)), (hd, 196))]
+            if K == 'grid': hd.rectangle([x + c * .09, y + c * .13, x + c * .91, y + c * .97], fill=78); d.rectangle([x + c * .09, y + c * .13, x + c * .91, y + c * .97], fill=shade(q['wall'], .84))
+            if K == 'belle':        # a frame round every window, a ledge above it: straight, pointed or round, storey by storey
+                fx = w * .16; d.rectangle([x0 - fx, y0 - fx, x1 + fx, y1], fill=shade(q['wall'], 1.08)); hd.rectangle([x0 - fx, y0 - fx, x1 + fx, y1], fill=146)
+                for xx in range(4): yy = y + c * (.10 + .235 * xx); [im.rectangle([x - c * .075, yy, x + c * .075, yy + c * .205], fill=f) for im, f in ((d, shade(q['wall'], .985 + .02 * (xx % 2))), (hd, 142))]
+                top = y0 - fx
+                if j % 4 == 1: g = [(x0 - fx * 1.7, top), (x1 + fx * 1.7, top), ((x0 + x1) / 2, top - c * .085)]; d.polygon(g, fill=shade(q['wall'], 1.1)); hd.polygon(g, fill=172)
+                elif j % 4 == 3: g = [x0 - fx * 1.5, top - c * .07, x1 + fx * 1.5, top + c * .07]; d.pieslice(g, 180, 360, fill=shade(q['wall'], 1.1)); hd.pieslice(g, 180, 360, fill=170)
+                else: [im.rectangle([x0 - fx * 1.7, top - c * .035, x1 + fx * 1.7, top], fill=f) for im, f in ((d, shade(q['wall'], 1.1)), (hd, 176))]
             tone = r.uniform(.75, 1.2); top, bot = np.float32([.20, .235, .27]) * tone, np.float32([.085, .10, .12]) * tone                     # glass: what little of the room shows
             for k in range(24): v = top + (bot - top) * k / 23; d.rectangle([x0, y0 + h * k / 24, x1, y0 + h * (k + 1) / 24 + 1], fill=tuple(int(e * 255) for e in np.clip(v, 0, 1)))
             blind = r.rand()
@@ -135,6 +155,14 @@ def front(name, q, seed):
                 for sx in (x0 - sw - c * .01, x1 + c * .01):
                     d.rectangle([sx, y0, sx + sw, y1], fill=shade(q['shut'], r.uniform(.92, 1.06))); hd.rectangle([sx, y0, sx + sw, y1], fill=139)
                     for k in range(1, int(h / 9)): d.line([(sx + 4, y0 + k * 9), (sx + sw - 4, y0 + k * 9)], fill=shade(q['shut'], .72), width=2)
+            if K == 'grid':         # a parapet with a rail in front of the loggia
+                yp = y + c * .97; g = [x + c * .09, yp - c * .17, x + c * .91, yp]; [im.rectangle(g, fill=f) for im, f in ((d, shade(q['wall'], 1.04 if (i + j) % 3 else .90)), (hd, 134), (gd, 0), (ld, 0))]; d.line([(g[0], g[1] - c * .07), (g[2], g[1] - c * .07)], fill=(70, 74, 78), width=6); hd.line([(g[0], g[1] - c * .07), (g[2], g[1] - c * .07)], fill=134, width=6)
+            if K == 'terrace':      # its own balcony: the edge of the floor and a glass rail; close by, real ones stand in front (Town.cs)
+                yb = y + c; [im.rectangle([x, yb - c * .075, x + c, yb], fill=f) for im, f in ((d, shade(q['wall'], 1.06)), (hd, 214), (gd, 0), (ld, 0))]; ov = Image.new('RGBA', (int(c) + 1, int(c * .27)), (168, 190, 196, 96)); wall.paste(ov, (int(x), int(yb - c * .345)), ov); d.line([(x, yb - c * .345), (x + c, yb - c * .345)], fill=(214, 217, 218), width=6)
+            if K == 'belle' and j % 2 == 1:
+                yb = y + c * .985; bw = c * .33; xm = x + c / 2; [im.rectangle([xm - bw, yb - c * .05, xm + bw, yb], fill=f) for im, f in ((d, shade(q['wall'], 1.08)), (hd, 214), (gd, 0), (ld, 0))]; rail = yb - c * .29
+                for k in range(15): a = xm - bw + 2 * bw * k / 14; d.line([(a, rail), (a, yb - c * .05)], fill=(40, 42, 44), width=3); d.ellipse([a - 7, (rail + yb) / 2 - 16, a + 7, (rail + yb) / 2 - 2], outline=(40, 42, 44), width=2)
+                d.line([(xm - bw, rail), (xm + bw, rail)], fill=(36, 38, 40), width=7)
             if K == 'balcony':
                 yb = y + c * .985; bw = c * (.40 if q['w'] < .6 else .495); xm = x + c / 2; rail = yb - c * .30
                 d.rectangle([xm - bw, yb - c * .035, xm + bw, yb], fill=shade(q['wall'], 1.05)); hd.rectangle([xm - bw, yb - c * .04, xm + bw, yb], fill=220); gd.rectangle([xm - bw, yb - c * .035, xm + bw, yb], fill=0); ld.rectangle([xm - bw, yb - c * .035, xm + bw, yb], fill=0)
@@ -142,19 +170,49 @@ def front(name, q, seed):
                     for k in range(17): a = xm - bw + 2 * bw * k / 16; d.line([(a, rail), (a, yb)], fill=(46, 48, 50), width=3)
                     d.line([(xm - bw, rail), (xm + bw, rail)], fill=(40, 42, 44), width=6)
                 else: ov = Image.new('RGBA', (int(2 * bw), int(c * .27)), (150, 178, 186, 110)); wall.paste(ov, (int(xm - bw), int(rail)), ov); d.line([(xm - bw, rail), (xm + bw, rail)], fill=(196, 200, 202), width=5)      # glass railing
+        if K == 'belle': [im.rectangle([0, (j + 1) * c - c * .05, N * S, (j + 1) * c - c * .015], fill=f) for im, f in ((d, shade(q['wall'], 1.07)), (hd, 158))]
+        if K == 'grid': [im.rectangle([0, (j + 1) * c - c * .03, N * S, (j + 1) * c + c * .12], fill=f) for im, f in ((d, shade(q['wall'], 1.02)), (hd, 150))]
         if K in ('mixed', 'modern', 'wide', 'pair', 'stone', 'shutter'): d.rectangle([0, (j + 1) * c - c * .025, N * S, (j + 1) * c], fill=shade(q['wall'], 1.05)); hd.rectangle([0, (j + 1) * c - c * .03, N * S, (j + 1) * c], fill=140)
     if K == 'shed':
         for k in range(int(N * S / 14)): hd.line([(k * 14, 0), (k * 14, N * S)], fill=118, width=4)
     dn = lambda im: np.asarray(im.resize((N, N), Image.LANCZOS)).astype(np.float32) / 255
     col, hm, g, em = dn(wall), dn(hmap), dn(gl), dn(lit); wrap = lambda a, s: cv2.GaussianBlur(np.tile(a, (3, 3)), (0, 0), s)[N:2 * N, N:2 * N]
-    ao = np.clip(1 - np.clip(wrap(hm, 5) - hm, 0, 1) * 3.2 - np.clip(wrap(hm, 16) - hm, 0, 1) * 1.6, .25, 1); over = np.zeros_like(hm)                  # corners get less light, ledges throw a shadow downwards
-    for k in range(1, 30): over = np.maximum(over, np.roll(hm, k, 0) - hm - k * .010)
-    ao *= 1 - np.clip(over * 2.6, 0, .55); grain = noise(N, N, 32, seed, 4); streak = cv2.GaussianBlur(noise(N, N, 90, seed + 1, 2), (0, 0), sigmaX=.8, sigmaY=22); wl = (.90 + .16 * grain) * (.90 + .20 * streak)
-    col = col * (ao * (g + (1 - g) * wl))[..., None]; save('f_' + name, col, g); cv2.imwrite(os.path.join(OUT, 'f_' + name + '_lit.jpg'), (cv2.resize(np.clip(em, 0, 1), (512, 512), interpolation=cv2.INTER_AREA) * 255).astype(np.uint8)[..., ::-1], [cv2.IMWRITE_JPEG_QUALITY, 90])
+    ao = np.clip(1 - np.clip(wrap(hm, 10) - hm, 0, 1) * 3.2 - np.clip(wrap(hm, 32) - hm, 0, 1) * 1.6, .25, 1); over = np.zeros_like(hm)                  # corners get less light, ledges throw a shadow downwards
+    for k in range(1, 60): over = np.maximum(over, np.roll(hm, k, 0) - hm - k * .005)
+    ao *= 1 - np.clip(over * 2.6, 0, .55); grain = noise(N, N, 32, seed, 4); streak = cv2.GaussianBlur(noise(N, N, 90, seed + 1, 2), (0, 0), sigmaX=1.6, sigmaY=44); plaster = noise(N, N, 340, seed + 2, 2); wl = (.90 + .16 * grain) * (.90 + .20 * streak) * (.94 + .12 * plaster)
+    col = col * (ao * (g + (1 - g) * wl))[..., None]; save('f_' + name, col, g); high(name, np.where(np.abs(hm - .502) < .01, hm + (plaster - .5) * .012, hm)); cv2.imwrite(os.path.join(OUT, 'f_' + name + '_lit.jpg'), (cv2.resize(np.clip(em, 0, 1), (512, 512), interpolation=cv2.INTER_AREA) * 255).astype(np.uint8)[..., ::-1], [cv2.IMWRITE_JPEG_QUALITY, 90])
+def shops():
+    """street level for the old towns, only on a PC: 8 shops side by side, one storey high"""
+    r = np.random.RandomState(5); W, H = 4096, 512; b = W // 8; m = H / 3.4; im = Image.new('RGB', (W, H), (214, 205, 188)); d = ImageDraw.Draw(im); hi = Image.new('L', (W, H), 128); hd = ImageDraw.Draw(hi); gl = Image.new('L', (W, H), 0); gd = ImageDraw.Draw(gl); Y = lambda y: H - y * m
+    def box(x0, y0, x1, y1, col, h=None): a = [x0, Y(y1), x1, Y(y0)]; d.rectangle(a, fill=tuple(int(v) for v in col)); h is not None and hd.rectangle(a, fill=h)
+    kinds = [('CAFE', (38, 52, 44)), ('door', (92, 60, 40)), ('LIBRAIRIE', (66, 28, 30)), ('OPTICIEN', (24, 34, 58)), ('shutter', (150, 152, 150)), ('RESTAURANT', (30, 30, 32)), ('FLEURS', (58, 72, 60)), ('MODE', (206, 198, 180))]
+    for i, (n, c) in enumerate(kinds):
+        x0, x1 = i * b, (i + 1) * b; box(x0, 0, x1, .32, (128, 122, 112), 136); box(x0, 3.12, x1, 3.4, (226, 218, 202), 150); box(x0 - 0, 0, x0 + 30, 3.12, (222, 213, 196), 140); box(x1 - 30, 0, x1, 3.12, (222, 213, 196), 140)
+        if n == 'door':
+            xm = (x0 + x1) / 2; box(xm - 125, 0, xm + 125, 2.85, (232, 224, 208), 142); box(xm - 100, 0, xm + 100, 2.7, c, 104)
+            for sx in (-96, 4):
+                for y0, y1 in ((.15, .95), (1.1, 1.95)): box(xm + sx + 14, y0, xm + sx + 78, y1, [v * .78 for v in c], 98)
+            a = [xm - 92, Y(2.62), xm + 92, Y(2.12)]; d.rectangle(a, fill=(34, 40, 46)); gd.rectangle(a, fill=255); hd.rectangle(a, fill=98)
+            for x in (x0 + 78, x1 - 78): box(x - 42, 1.1, x + 42, 2.5, (232, 224, 208), 140); a = [x - 34, Y(2.42), x + 34, Y(1.18)]; d.rectangle(a, fill=(36, 42, 48)); gd.rectangle(a, fill=255); hd.rectangle(a, fill=100)
+        elif n == 'shutter':
+            box(x0 + 50, 0, x1 - 50, 2.75, c, 112)
+            for k in range(0, 40): y = k * .069; d.line([(x0 + 50, Y(y)), (x1 - 50, Y(y))], fill=(104, 106, 106), width=3); hd.line([(x0 + 50, Y(y)), (x1 - 50, Y(y))], fill=106, width=3)
+        else:
+            box(x0 + 34, 0, x1 - 34, 3.08, c, 138); box(x0 + 34, 2.55, x1 - 34, 3.02, [min(255, v * 1.12 + 6) for v in c], 150); f = ImageFont.truetype(os.path.join(RES, 'fonts', 'Titillium-SemiBold.ttf'), 48); w = d.textlength(n, font=f) + 7 * (len(n) - 1); x = (x0 + x1 - w) / 2; ink = (232, 222, 196) if sum(c) < 400 else (54, 46, 40)
+            for ch in n: d.text((x, Y(3.0)), ch, font=f, fill=ink); x += d.textlength(ch, font=f) + 7
+            door = x0 + 54 if i % 2 else x1 - 54 - 118; panes = [(door, door + 118, .06)] + ([(door + 134, x1 - 54, .52)] if i % 2 else [(x0 + 54, door - 16, .52)])
+            for a0, a1, y0 in panes:
+                hh = int(Y(y0) - Y(2.46)); g = np.linspace(0, 1, hh)[:, None, None]; room = np.float32([92, 74, 52]) * (1.15 - .75 * g) * (.8 + .4 * r.rand()); room = np.repeat(room, int(a1 - a0), 1)
+                for _ in range(int((a1 - a0) / 16)):      # what stands in the window
+                    k = r.randint(0, int(a1 - a0) - 12); tall = int(hh * r.uniform(.12, .55)); room[hh - tall:, k:k + r.randint(8, 34)] = (lambda c: c * .4 + c.mean() * .6)(np.float32([r.uniform(30, 190) for _ in range(3)])) * .55
+                im.paste(Image.fromarray(np.clip(room, 0, 255).astype(np.uint8)), (int(a0), int(Y(2.46)))); a = [a0, Y(2.46), a1, Y(y0)]; gd.rectangle(a, fill=255); hd.rectangle(a, fill=106)
+                for x in ([a0, a1] if a1 - a0 < 150 else [a0, (a0 + a1) / 2, a1]): q = [x - 4, Y(2.46), x + 4, Y(y0)]; [e.rectangle(q, fill=v) for e, v in ((d, tuple(int(v * .8) for v in c)), (gd, 0), (hd, 124))]
+    f = lambda im: np.asarray(im).astype(np.float32) / 255; col, h, g = f(im), f(hi), f(gl); w = lambda a, s: cv2.GaussianBlur(np.tile(a, (1, 3)), (0, 0), s)[:, W:2 * W]
+    ao = np.clip(1 - np.clip(w(h, 8) - h, 0, 1) * 3 - np.clip(w(h, 26) - h, 0, 1) * 1.6, .3, 1); grime = (.80 + .24 * noise(H, W, 64, 9, 4)) * (1 - .28 * np.clip(1 - (H - np.arange(H)[:, None]) / m / .5, 0, 1)); save('f_shops', col * (ao * (g + (1 - g) * grime))[..., None], g); high('shops', h)
 def fronts(names=None):
     for i, (n, q) in enumerate(STY.items()):
         if not names or n in names: front(n, q, 100 + i)
 
 if __name__ == '__main__':
-    todo = sys.argv[1:] or ['crowd', 'fence', 'boards', 'fronts']
+    todo = sys.argv[1:] or ['crowd', 'fence', 'boards', 'fronts', 'shops']
     for t in todo: fronts([t]) if t in STY else globals()[t]()

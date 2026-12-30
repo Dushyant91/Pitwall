@@ -12,6 +12,8 @@ Shader "PW/Sky"
             #pragma vertex vert
             #pragma fragment frag
             #pragma target 3.5
+            // phones: the plain picture, the rich one, and the rich one with lamps (PWCommon.hlsl). A PC build leaves the last two out (OneLook in ProjectSetup.cs)
+            #pragma multi_compile_fragment _ PW_RICH PW_RICH_DARK
             #include "PWCommon.hlsl"
             TEXTURE2D(_Pic); SAMPLER(sampler_Pic);
             CBUFFER_START(UnityPerMaterial)

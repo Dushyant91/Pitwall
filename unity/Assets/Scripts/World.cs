@@ -13,7 +13,7 @@ namespace Pitwall
         readonly List<(Rivals.R r, RivalView view, Transform shade)> riv = new();
         GameObject ghost; readonly Material ghostMat; readonly Smoke smoke;
 
-        Material Mat(Color c, float bias, int queue) { var m = new Material(Flat); own.Add(m); m.SetColor("_Color", c); m.SetFloat("_Bias", bias); m.renderQueue = queue; return m; }
+        Material Mat(Color c, float bias, int queue) { var m = new Material(Flat); own.Add(m); m.SetColor("_Color", c); m.SetFloat("_Bias", bias); if (Film.On) m.SetFloat("_Glows", 1); m.renderQueue = queue; return m; }
         public Fx(Sim sim, CarView cv)
         {
             s = sim; T = s.T; car = cv; root = new GameObject("Effects"); own.Add(root);
@@ -27,7 +27,7 @@ namespace Pitwall
             for (int i = 0; i < T.lights.Length; i += 4) { var o = Obj("lamp", bm, lamp[(int)T.lights[i]]); o.localPosition = new Vector3(T.lights[i + 1], T.lights[i + 2], T.lights[i + 3]); o.localScale = new Vector3(.235f, .235f, .1f); o.localRotation = Quaternion.LookRotation(U.V(T.tx[2], 0, T.tz[2])); }
             if (s.opt.aids > 0) Line();
             ghostMat = Mat(new Color(.62f, .45f, 1, .5f), 0, 2960); ghostMat.SetFloat("_Rim", 1);
-            smoke = new Smoke(Obj, Flat, own); InitSkids(); if (s.wet) { InitRain(); InitGloss(); } s.Debris = Break; debMat = CarView.Paint(U.Hex("#15151a"), .5f, .2f, 0); own.Add(debMat); debMesh = Object.Instantiate(Resources.GetBuiltinResource<Mesh>("Cube.fbx")); own.Add(debMesh); wh = new Color[debMesh.vertexCount]; System.Array.Fill(wh, Color.white); debMesh.colors = wh;
+            smoke = new Smoke(Obj, Flat, own); InitSkids(); if (s.wet) { InitRain(); if (!Film.On) InitGloss(); } s.Debris = Break; debMat = CarView.Paint(U.Hex("#15151a"), .5f, .2f, 0); own.Add(debMat); debMesh = Object.Instantiate(Resources.GetBuiltinResource<Mesh>("Cube.fbx")); own.Add(debMesh); wh = new Color[debMesh.vertexCount]; System.Array.Fill(wh, Color.white); debMesh.colors = wh;
         }
         Transform Obj(string n, Mesh m, Material mat) { var o = new GameObject(n); o.transform.SetParent(root.transform); o.AddComponent<MeshFilter>().sharedMesh = m; var r = o.AddComponent<MeshRenderer>(); r.sharedMaterial = mat; r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false; return o.transform; }
         /// <summary>the road under a car, as wide as car/shade.png was worked out for</summary>
@@ -46,7 +46,7 @@ namespace Pitwall
                 int j = i % N; for (int k = 0; k < 2; k++) { float e = k * 2 - 1, o = T.off[j] + e * .36f; v[2 * i + k] = U.V(T.px[j] + T.nx[j] * o, T.ty[j] + .05f, T.pz[j] + T.nz[j] * o); q[2 * i + k] = new Vector3(e, s.guide[j], i * T.ds); }
                 if (i < N) { int o = 2 * i, t = 6 * i; id[t] = o; id[t + 1] = o + 1; id[t + 2] = o + 2; id[t + 3] = o + 1; id[t + 4] = o + 3; id[t + 5] = o + 2; }
             }
-            var m = new Mesh { name = "line", vertices = v }; m.SetUVs(0, q); m.triangles = id; own.Add(m); lineMat = new Material(Resources.Load<Shader>("shaders/PWLine")) { renderQueue = 2920 }; own.Add(lineMat); line = Obj("line", m, lineMat).gameObject; if (s.opt.aids < 2) return;
+            var m = new Mesh { name = "line", vertices = v }; m.SetUVs(0, q); m.triangles = id; own.Add(m); lineMat = new Material(Resources.Load<Shader>("shaders/PWLine")) { renderQueue = 2920 }; if (Film.On) lineMat.SetFloat("_SrcA", 1); own.Add(lineMat); line = Obj("line", m, lineMat).gameObject; if (s.opt.aids < 2) return;
             var at = new HashSet<int>(); foreach (var c in s.corners) { int j = c.apex; for (int n = 0; n < N / 2 && s.guide[T.W(j - 1)] > s.guide[j] - .01f; n++) j = T.W(j - 1); at.Add(j); at.Add((j + 1) % N); }
             own.Add(bars = T.Ribbon("bars", _ => -T.halfW, _ => T.halfW, .055f, _ => U.Hex("#ff2a2a").linear, at.Contains, Mat(new Color(1, 1, 1, .5f), -3, 2921)));
         }
@@ -101,16 +101,16 @@ namespace Pitwall
         }
         void Gloss(Transform cam)
         {
-            if (!body) return; gn = 0; var eye = cam.position;
+            if (!body) return; gn = 0; var eye = cam.position; float lift = .03f, high = eye.y - T.ty[s.Near(s.idx, -eye.x, eye.z)];      // high above its own piece of road: uphill a car further on lies as high as the lens
             void One(Vector3 at, int i, float heading, bool here, Color paint, bool lit)
             {
-                // only asphalt mirrors: nothing on grass, gravel and kerbs
-                float Tar(Vector3 p) { int j = s.Near(i, -p.x, p.z); return T.verge[j] == 2 ? 1 : Clamp01((T.halfW + .2f - Abs((-p.x - T.px[j]) * T.nx[j] + (p.z - T.pz[j]) * T.nz[j])) * 2.5f); }
-                int o = gn * 8, w = o; gn++; Vector3 to = eye - at; float up = Max(.4f, to.y); to.y = 0; float d = to.magnitude; if (!here || d < 2 || d > 180 || up > 12) { for (int k = 0; k < 8; k++) bv[o + k] = lv[w + k] = at; return; }
+                // only asphalt mirrors: nothing on grass, gravel and kerbs. The streaks follow the road up and down
+                float Tar(ref Vector3 p) { int j = s.Near(i, -p.x, p.z); float on = ((-p.x - T.px[j]) * T.tx[j] + (p.z - T.pz[j]) * T.tz[j]) / T.ds; p.y = (on < 0 ? T.YAt(j - 1, 1 + on) : T.YAt(j, on)) + lift; return T.verge[j] == 2 ? 1 : Clamp01((T.halfW + .2f - Abs((-p.x - T.px[j]) * T.nx[j] + (p.z - T.pz[j]) * T.nz[j])) * 2.5f); }
+                int o = gn * 8, w = o; gn++; Vector3 to = eye - at; float up = Max(.4f, Max(to.y, high)); to.y = 0; float d = to.magnitude; lift = .035f + d * .001f; if (!here || d < 2 || d > 180 || up > 12) { for (int k = 0; k < 8; k++) bv[o + k] = lv[w + k] = at; return; }
                 to /= d; Vector3 f = U.V(Sin(heading), 0, Cos(heading)), side = new Vector3(-to.z, 0, to.x); float along = Abs(Vector3.Dot(f, to)), across = Sqrt(1 - along * along), wide = (across * 5.2f + along * 1.95f) * .5f, from = along * 2.4f + across * .85f, len = d * .85f / (.85f + up); var foot = at + Vector3.up * .03f;
-                for (int k = 0; k < 4; k++) { var p = foot + to * (k == 0 ? from - 1.5f : from + len * new[] { 0, .08f, .45f, 1.15f }[k]); float h = wide * new[] { .9f, 1, .96f, .8f }[k]; bv[o + k * 2] = p - side * h; bv[o + k * 2 + 1] = p + side * h; byte a = (byte)(255 * new[] { 0, .5f, .28f, 0 }[k] * Tar(p)); var c = Color.Lerp(new Color(.012f, .012f, .014f), paint, new[] { 0, .02f, .11f, .16f }[k]); bc[o + k * 2] = bc[o + k * 2 + 1] = new Color32((byte)(255 * c.r), (byte)(255 * c.g), (byte)(255 * c.b), a); }
+                for (int k = 0; k < 4; k++) { var p = foot + to * (k == 0 ? from - 1.5f : from + len * new[] { 0, .08f, .45f, 1.15f }[k]); float tar = Tar(ref p), h = wide * new[] { .9f, 1, .96f, .8f }[k]; bv[o + k * 2] = p - side * h; bv[o + k * 2 + 1] = p + side * h; byte a = (byte)(255 * new[] { 0, .5f, .28f, 0 }[k] * tar); var c = Color.Lerp(new Color(.012f, .012f, .014f), paint, new[] { 0, .02f, .11f, .16f }[k]); bc[o + k * 2] = bc[o + k * 2 + 1] = new Color32((byte)(255 * c.r), (byte)(255 * c.g), (byte)(255 * c.b), a); }
                 float glow = lit ? Clamp01(Vector3.Dot(f, to) * -1.6f) : 0, near = d * .34f / (.34f + up); var tail = foot - f * 2.55f;
-                for (int k = 0; k < 4; k++) { var p = tail + to * (near * new[] { .15f, .8f, 1.6f, 3.4f }[k]); float h = Max(.07f + .025f * k, d * .0012f); lv[w + k * 2] = p - side * h; lv[w + k * 2 + 1] = p + side * h; lc[w + k * 2] = lc[w + k * 2 + 1] = new Color32(255, 255, 255, (byte)(255 * glow * new[] { 0, .46f, .18f, 0 }[k] * Tar(p))); }
+                for (int k = 0; k < 4; k++) { var p = tail + to * (near * new[] { .15f, .8f, 1.6f, 3.4f }[k]); float tar = Tar(ref p), h = Max(.07f + .025f * k, d * .0012f); lv[w + k * 2] = p - side * h; lv[w + k * 2 + 1] = p + side * h; lc[w + k * 2] = lc[w + k * 2 + 1] = new Color32(255, 255, 255, (byte)(255 * glow * new[] { 0, .46f, .18f, 0 }[k] * tar)); }
             }
             One(U.V(s.car.x, s.carY, s.car.z), s.idx, s.car.h, true, U.Hex(s.team.color).linear, car.lit); foreach (var (r, view, _) in riv) One(r.pos, T.W((int)(r.s / T.ds)), r.heading, !r.gone, U.Hex(r.team.color).linear, view.lit);
             body.vertices = bv; body.colors32 = bc; lamps.vertices = lv; lamps.colors32 = lc;

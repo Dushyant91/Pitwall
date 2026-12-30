@@ -29,13 +29,18 @@ Shader "PW/Wall"
             #pragma target 3.5
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
+            // phones: the plain picture, the rich one, and the rich one with lamps (PWCommon.hlsl). A PC build leaves the last two out (OneLook in ProjectSetup.cs)
+            #pragma multi_compile_fragment _ PW_RICH PW_RICH_DARK
             #pragma multi_compile_local_fragment _ ARMCO TEC KERB
+            // kerbs are painted once a year and driven over all weekend
+            #define PW_WORN (_PWRich > 0.5 ? 0.85 : 0.6)
+            #define PW_RUBBED (_PWRich > 0.5 ? 0.50 : 0.72)
             struct V { float4 h : SV_POSITION; float2 uv : TEXCOORD0; float3 w : TEXCOORD1; half3 n : TEXCOORD2; half3 c : TEXCOORD3; };
             V vert(A i) { V o; o.w = TransformObjectToWorld(i.p); o.h = TransformWorldToHClip(o.w); o.uv = i.uv; o.n = TransformObjectToWorldNormal(i.n.xyz); o.c = Decode(i.c.rgb); return o; }
             float Line(float x, float period, float half_, float w) { float d = abs(frac(x / period + 0.5) - 0.5) * period; return saturate((half_ - d) / max(w, 1e-4) + 0.5) * saturate(half_ * 2 / max(w, 1e-4)); }    // thin lines that fade, not flicker
             half4 frag(V i) : SV_Target
             {
-                float3 v = _WorldSpaceCameraPos - i.w; float dist = length(v); v /= dist; float3 n = normalize(i.n); if (_Cull < 0.5 && dot(n, v) < 0) n = -n;
+                PW_SEE(i.h); float3 v = _WorldSpaceCameraPos - i.w; float dist = length(v); v /= dist; float3 n = normalize(i.n); if (_Cull < 0.5 && dot(n, v) < 0) n = -n;
                 float2 m = i.uv, w = max(fwidth(m), 1e-4); half4 g = SAMPLE_TEXTURE2D(_Grain, sampler_Grain, m / 2.6); half big = Noise(m * 0.31), low = Noise(float2(m.x * 0.9, m.y * 0.25)); half wet = _PWFog.w;
                 Surf q; q.metal = 0; q.ao = 1; q.smooth = 0.2; q.c = i.c;
                 #if ARMCO
@@ -50,7 +55,7 @@ Shader "PW/Wall"
                 n = normalize(n + float3(0, sin(frac((m.y - 0.2) / 0.4) * 6.283) * 0.16 * near, 0));
                 #elif KERB
                 float2 f = frac(m / 3.0); half red = saturate((abs(f.x - 0.5) - 0.25) / (w.x / 3.0) + 0.5); half wear = Noise(m * float2(0.16, 2.3)) * 0.6 + Noise(m * float2(0.9, 7.1)) * 0.4, chip = smoothstep(0.60, 0.74, Noise(m * 13) * 0.35 + Noise(m * 1.7) * 0.25 + g.b * 0.45);
-                q.c = lerp(_B.rgb, _A.rgb, red) * (0.80 + 0.30 * g.b) * (0.82 + 0.25 * big); q.c = lerp(q.c, half3(0.26, 0.25, 0.235), chip * 0.6); q.c *= lerp(1, half3(0.30, 0.29, 0.28), saturate(wear * 1.7 - 0.72) * saturate(1.7 - m.y * 0.8)); q.smooth = 0.32;
+                q.c = lerp(_B.rgb, _A.rgb, red) * (0.80 + 0.30 * g.b) * (0.82 + 0.25 * big); q.c = lerp(q.c, half3(0.26, 0.25, 0.235), chip * PW_WORN); q.c *= lerp(1, half3(0.30, 0.29, 0.28), saturate(wear * 1.7 - PW_RUBBED) * saturate(1.7 - m.y * 0.8)); q.smooth = 0.32;
                 float3 px = ddx(i.w), py = ddy(i.w); float2 ux = ddx(m), uy = ddy(m); float3 along = px * uy.y - py * ux.y; along *= sign(ux.x * uy.y - uy.x * ux.y) / max(length(along), 1e-6);
                 half near = saturate(1.5 - w.x * 9); n = normalize(n + along * (sin(m.x / 0.22 * 6.283) * 0.30 * near) + float3((g.r - 0.5), 0, (g.g - 0.5)) * 0.4); q.ao = 1 - 0.18 * near * (0.5 - 0.5 * cos(m.x / 0.22 * 6.283));
                 #else
@@ -78,6 +83,18 @@ Shader "PW/Wall"
             #pragma fragment fs
             float4 vs(A i) : SV_POSITION { return ShadowPos(TransformObjectToWorld(i.p), TransformObjectToWorldNormal(i.n.xyz)); }
             half4 fs() : SV_Target { return 0; }
+            ENDHLSL
+        }
+        Pass
+        {
+            Name "DepthOnly" Tags { "LightMode"="DepthOnly" }      // for the best graphics on a PC (Film.cs)
+            Cull [_Cull] ColorMask 0 ZWrite On
+            HLSLPROGRAM
+            #pragma vertex vz
+            #pragma fragment fz
+            #pragma target 3.5
+            float4 vz(float3 p : POSITION) : SV_POSITION { return TransformWorldToHClip(TransformObjectToWorld(p)); }
+            half4 fz() : SV_Target { return 0; }
             ENDHLSL
         }
     }

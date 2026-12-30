@@ -139,7 +139,8 @@ namespace Pitwall
             {
                 ref var t = ref W[i]; bool f = i < 2; float vx = u - r * t.y, vy = w + r * t.x, vl = f ? vx * cs + vy * sn : vx, vt = f ? -vx * sn + vy * cs : vy, al = Abs(vl), slip = t.w * t.r - vl;
                 float lx = LagX, ly = LagY; t.kap = Math.Clamp((t.kap + slip * dt / lx) / (1 + Max(al, .4f) * dt / lx), -3, 3); t.tan = Math.Clamp((t.tan + vt * dt / ly) / (1 + Max(al, .4f) * dt / ly), -3, 3);
-                float damp = Clamp01(1 - al / 8) * .05f, sx = (t.kap + slip * damp) / KapP, sy = (t.tan + vt * damp) / (f ? TanF : TanR), rho = Sqrt(sx * sx + sy * sy) + 1e-6f, m2 = mix * mix, rx = Sqrt(sx * sx + sy * sy * m2) + 1e-6f, ry = Sqrt(sx * sx * m2 + sy * sy) + 1e-6f;      // mix 1: a real tyre, which shares one grip between braking and steering; less than 1: Easy and Rookie can do both at once t.rho = rho; t.slide = Sqrt(slip * slip + vt * vt);
+                float damp = Clamp01(1 - al / 8) * .05f, sx = (t.kap + slip * damp) / KapP, sy = (t.tan + vt * damp) / (f ? TanF : TanR), rho = Sqrt(sx * sx + sy * sy) + 1e-6f, m2 = mix * mix, rx = Sqrt(sx * sx + sy * sy * m2) + 1e-6f, ry = Sqrt(sx * sx * m2 + sy * sy) + 1e-6f;      // mix 1: a real tyre, which shares one grip between braking and steering; less than 1: Easy and Rookie can do both at once
+                t.rho = rho; t.slide = Sqrt(slip * slip + vt * vt);
                 float mu = (f ? MuF : MuR) * modeGrip * t.mu * t.grip * Pow(Max(t.fz, 200) / Fz0, -Sens) / (1 + .0025f * Max(0, rho - 1) * Min(t.slide, 60)), D = mu * t.fz;
                 t.fx = Shape(rx) * D / rx * sx * MuLong * (sx * u < 0 ? grab : 1); t.fy = -Shape(ry) * D / ry * sy * corner; if (f) capF += D; else capR += D;
                 float X = f ? t.fx * cs - t.fy * sn : t.fx, Y = f ? t.fx * sn + t.fy * cs : t.fy;

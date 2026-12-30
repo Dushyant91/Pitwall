@@ -27,8 +27,8 @@ for k in KINDS:
                 if fr < 9 and (best is None or fl + fr < best[0]): best = (fl + fr, lv, wl, wr)
         if best is None: best = (1, np.array([0, .33, .66, 1]) * top, np.full(4, .5), np.full(4, .5))
         cover += best[0]; polys.append([[round(float(e), 4) for e in best[i]] for i in (1, 2, 3)])
-    pw = 2048 if W >= 1250 else 1024; ph = 512
-    if k in ('shrub', 'marram'): pw, ph = 1024, 256
+    pw = 4096 if W >= 2500 else 2048; ph = 1024      # phones get half of it, see Importers in ProjectSetup.cs
+    if k in ('shrub', 'marram'): pw, ph = 2048, 512
     al = im[..., 3:].astype(np.float32) / 255; c = cv2.resize(im[..., :3], (pw, ph), interpolation=cv2.INTER_AREA if pw < W else cv2.INTER_CUBIC); a = cv2.resize(im[..., 3], (pw, ph), interpolation=cv2.INTER_AREA if pw < W else cv2.INTER_CUBIC)
     cv2.imwrite(f'{OUT}/{k}.png', np.dstack([c, a])); cv2.imwrite(f'{OUT}/{k}_n.png', cv2.resize(nm, (pw // 2, ph // 2), interpolation=cv2.INTER_AREA)); lin = (im[..., :3][im[..., 3] > 128] / 255.) ** 2.2
     info[k] = {'w': j['w'], 'h': j['h'], 'views': V, 'poly': polys}; print(f'{k:10s} {W}x{H} -> {pw}x{ph}  {j["w"]} x {j["h"]} m  drawn {cover / V:.0%} of the picture, real {np.mean(al > .4):.0%}  colour {lin.mean(0)[::-1].round(3)}')

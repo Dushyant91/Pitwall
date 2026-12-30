@@ -31,7 +31,7 @@ namespace Pitwall
             }
             // the picture belonging to a puff never changes: every fourth one is a stone, the others are three kinds of puff
             pg = new Vector2[Most / 4 * 4 * Rim]; ps = new P[Most / 4 * 4]; ss = new S[Max(12, Most)]; pm = New("puffs", ps.Length, out pv, out pc, true); sm = New("sparks", ss.Length, out sv, out sc, false);
-            var a = new Material(flat); own.Add(a); a.mainTexture = Picture(own); a.SetFloat("_Lit", 1); a.renderQueue = 2990; obj("puffs", pm, a); var b = new Material(flat); own.Add(b); b.SetColor("_Color", Color.white); b.SetVector("_Boost", new Vector4(7, 1.8f, .2f, 1)); b.SetFloat("_Dst", 1); b.SetFloat("_Glows", 1); b.renderQueue = 2995; obj("sparks", sm, b);
+            var a = new Material(flat); own.Add(a); a.mainTexture = Picture(own); a.SetFloat("_Lit", 1); if (Film.On) a.SetFloat("_Glows", 1); a.renderQueue = 2990; obj("puffs", pm, a); var b = new Material(flat); own.Add(b); b.SetColor("_Color", Color.white); b.SetVector("_Boost", new Vector4(7, 1.8f, .2f, 1)); b.SetFloat("_Dst", 1); b.SetFloat("_Glows", 1); b.renderQueue = 2995; obj("sparks", sm, b);
         }
         /// <summary>three billows and a stone</summary>
         static Texture2D Picture(List<Object> own)

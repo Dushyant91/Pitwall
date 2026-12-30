@@ -59,7 +59,7 @@ Alt texts for people who cannot see the pictures (140 characters at most, the sa
 | Feature graphic | A red and white racing car on a circuit. Beside it, five red start lights and the words “PITWALL. Learn it. Drive it.” |
 | 1 | Two cars side by side in the first corner at São Paulo, with buttons to steer, brake and accelerate |
 | 2 | The start at night in the rain in Singapore. Four of the five red lights are on |
-| 3 | Onboard view in the stadium at Mexico City, right behind another car |
+| 3 | Onboard view on the way into the stadium at Mexico City, with a green line that shows where to drive |
 | 4 | Replay from a TV camera: ten cars go through a corner in Austria |
 | 5 | Lesson about the car: a 3D model with points to tap, and an explanation of the rear wing |
 | 6 | Lesson about strategy: a plan with two pit stops and a chart of the lap times |
@@ -114,7 +114,7 @@ No account is needed and the app works offline. Everything can be opened from th
 
 # Where the pictures come from
 
-They are real pictures of the app, taken from the Windows test build of 25 December 2026. It runs the same code as the phone app.
+They are real pictures of the app, taken from the Windows test build of 30 December 2026. It runs the same code as the phone app.
 The graphics setting was "Best". The medals and lap times in picture 7 are examples.
 The feature graphic is artwork: a view from the app with the logo beside it.
 Before the App Store release, compare the iPhone and iPad pictures with the real iOS app.

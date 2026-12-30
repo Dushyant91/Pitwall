@@ -42,6 +42,7 @@ namespace Pitwall
         public Mode mode = Mode.Easy; public int aids = 1;      // 0 off, 1 racing line, 2 line + brake markers
         public int steer;                                       // 0 buttons, 1 tilt, 2 slider
         public int gfx = 1;                                     // 0 battery saver, 1 balanced, 2 best
+        public int pcLook;                                      // 0: the graphics level has not been picked for this PC yet
         public Options Copy() => (Options)MemberwiseClone();
     }
     /// <summary>Everything kept on the phone between visits.</summary>
@@ -50,7 +51,7 @@ namespace Pitwall
         static Options opt;
         /// <summary>saves from before the 2027 calendar only kept the circuit's place in the list of 2026</summary>
         static readonly string[] Rounds2026 = { "aus", "chn", "jpn", "bhr", "sau", "mia", "can", "mco", "esp", "aut", "gbr", "bel", "hun", "ned", "ita", "mad", "aze", "sgp", "usa", "mex", "bra", "lvg", "qat", "abu" };
-        public static Options Opt { get { if (opt == null) { opt = new Options(); JsonUtility.FromJsonOverwrite(PlayerPrefs.GetString("drive", "{}"), opt); opt.track = Mathf.Max(0, Content.I.TrackIndex(opt.trackId != "" ? opt.trackId : PlayerPrefs.HasKey("drive") ? Rounds2026[Mathf.Clamp(opt.track, 0, 23)] : "")); opt.team = Mathf.Clamp(opt.team, 0, Content.I.teams.Length - 1); } return opt; } }
+        public static Options Opt { get { if (opt == null) { opt = new Options(); JsonUtility.FromJsonOverwrite(PlayerPrefs.GetString("drive", "{}"), opt); if (Desk.On && opt.pcLook < 1) { opt.pcLook = 1; opt.gfx = Desk.Strong ? 2 : 0; } opt.track = Mathf.Max(0, Content.I.TrackIndex(opt.trackId != "" ? opt.trackId : PlayerPrefs.HasKey("drive") ? Rounds2026[Mathf.Clamp(opt.track, 0, 23)] : "")); opt.team = Mathf.Clamp(opt.team, 0, Content.I.teams.Length - 1); } return opt; } }
         public static void SaveOpt() { Opt.trackId = Content.I.tracks[Opt.track].id; PlayerPrefs.SetString("drive", JsonUtility.ToJson(Opt)); PlayerPrefs.Save(); }
         public static float Best(string id) => PlayerPrefs.GetFloat("best2-" + id, 0);       // 2: the full-size circuits. Times on the first, shorter ones do not compare
         public static void SetBest(string id, float t) { PlayerPrefs.SetFloat("best2-" + id, t); PlayerPrefs.Save(); }

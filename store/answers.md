@@ -1,6 +1,6 @@
 # Suggested answers for the store forms
 
-The answers describe version 2.0.0 as it was on 25 December 2026. You send them in your own name, so read them once before you click Submit.
+The answers describe version 2.0.0 as it was on 30 December 2026. You send them in your own name, so read them once before you click Submit.
 [What would change these answers](#what-would-change-these-answers) is at the end.
 
 ## What was checked
@@ -9,7 +9,7 @@ The answers come from the app itself, not from memory:
 
 | Checked | Result |
 | --- | --- |
-| Permissions in the store file `unity/Builds/pitwall.aab` | Internet, vibration, and one internal permission of Android's own libraries. No location, camera, microphone, contacts, files or advertising ID |
+| Permissions in the store file `unity/Builds/pitwall.aab` | Vibration, and one internal permission of Android's own libraries. No internet, location, camera, microphone, contacts, files or advertising ID |
 | PITWALL's own code | Nothing in it sends or loads anything over the internet |
 | Unity's online services (analytics, crash reports, performance reports, ads) | Switched off, and their code is not in the store file |
 | Windows test build, watched for 45 seconds while running | No connection to the internet |
@@ -17,7 +17,7 @@ The answers come from the app itself, not from memory:
 
 **What the app saves, on the phone only:** race settings, best laps, medals, the ghost of your fastest lap, finished chapters, quiz and reaction results, sound on or off. Race photos too, when the player taps "Save and share".
 
-**Why is the internet permission there?** Unity adds it by itself. PITWALL does not use it. The six links on the About page open in the phone's browser.
+**The app cannot go online.** It does not have the internet permission. The seven links on the About page open in the phone's browser.
 
 **Not checked:** network traffic on a real phone, and anything about an iPhone version, because none has been built yet.
 

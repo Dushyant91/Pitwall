@@ -58,7 +58,7 @@ namespace Pitwall
             }
             catch (Exception e) { Debug.LogWarning("No vibration: " + e.Message); }
         }
-        /// <summary>Android: into the gallery, then the share sheet. iPhone: the share sheet, which can save to Photos.</summary>
+        /// <summary>Android: into the gallery, then the share sheet. iPhone: the share sheet, which can save to Photos. PC: the folder PITWALL in Pictures.</summary>
         public static bool Share(byte[] png, string name)
         {
             try
@@ -71,7 +71,7 @@ namespace Pitwall
                 using var it = new AndroidJavaObject("android.content.Intent", "android.intent.action.SEND"); it.Call<AndroidJavaObject>("setType", "image/png").Dispose(); it.Call<AndroidJavaObject>("putExtra", "android.intent.extra.STREAM", uri).Dispose(); it.Call<AndroidJavaObject>("addFlags", 1).Dispose();
                 using var ic = new AndroidJavaClass("android.content.Intent"); act.Call("startActivity", ic.CallStatic<AndroidJavaObject>("createChooser", it, "Share photo")); return true;
 #else
-                var p = Path.Combine(Application.persistentDataPath, name); File.WriteAllBytes(p, png);
+                var dir = Desk.On ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "PITWALL") : Application.persistentDataPath; Directory.CreateDirectory(dir); var p = Path.Combine(dir, name); File.WriteAllBytes(p, png);
 #if UNITY_IOS && !UNITY_EDITOR
                 _pwShare(p);
 #endif

@@ -13,7 +13,7 @@ Everything in the app that somebody else made. The same list, shorter, is in the
 | Ground: Asphalt031, Concrete034, Grass004, Grass005, Gravel041 | [ambientCG](https://ambientcg.com) | [CC0](https://docs.ambientcg.com/license/) | The same |
 | Trees and shrubs: fir_tree_01, fir_sapling_medium, island_tree_01, searsia_lucida, grass_medium_01 | [Poly Haven](https://polyhaven.com/models) | [CC0](https://polyhaven.com/license) | Photographed from several sides (`Tools/trees.mjs`) |
 | Broadleaf trees grown with [EZ-Tree](https://github.com/dgreenheck/ez-tree) | Daniel Greenheck | MIT | Photographed from several sides |
-| Spectators and garage crews: people and motions of [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) | Microsoft | MIT | Posed, photographed, clothes in other colours (`Tools/people.mjs`, `kit.py`, `garage.py`) |
+| Spectators and garage crews: people and motions of [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) | Microsoft | MIT | Posed, photographed, clothes in other colours (`Tools/people.mjs`, `kit.py`, `garage.py`); on a PC also as 3D people with fewer triangles (`people3d.mjs`, `people3d.py`) |
 
 Used by the tools only, not part of the app: [three.js](https://threejs.org), [meshoptimizer](https://github.com/zeux/meshoptimizer) (Arseny Kapoulkine), [xatlas](https://github.com/jpcy/xatlas), trimesh, embree, NumPy, SciPy, OpenCV and Pillow.
 

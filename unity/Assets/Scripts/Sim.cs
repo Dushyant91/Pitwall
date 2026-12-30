@@ -83,8 +83,8 @@ namespace Pitwall
             tyre = Compound.All.ContainsKey(opt.tyre) ? opt.tyre : "M"; temp = Compound.All[tyre].start; wear = 0; ersMode = 0; ersUsedLap = deploy = 0; harvesting = false;
             dmgL = dmgR = 0; wingGone = false; boxReq = stopFor = null; pits = 0; lapPit = false; compoundsUsed.Clear(); compoundsUsed.Add(tyre); wallHits = resets = 0;
             wrongShown = false; popT = lastThr = stuckT = 0; replay.Clear(); replayAcc = 0; NewLog(); paused = false; ai = aiLap = aiStart; rpm = 4000; surface = Surface.Road; carY = T.ty[i]; Aid.Set(V, ai ? "rookie" : Aids); V.soc = 1; V.spentJ = spentAt = 0; Put(car.x, car.z, car.h); pilot.Find(T.line, V.x, V.z, true);
-            Msg(ai ? "AI DEMO LAP · TOUCH A PEDAL TO TAKE OVER" : challenge != null ? $"CHALLENGE · {challenge.title.ToUpper()}" : "GET READY", White, ai ? 2.6f : 1.8f);
-            if (challenge != null && !ai) Coach(challenge.desc, 5); rivals?.Reset();
+            Msg(ai ? $"AI DEMO LAP · {Desk.Say("TOUCH A PEDAL", "PRESS THE GAS")} TO TAKE OVER" : challenge != null ? $"CHALLENGE · {challenge.title.ToUpper()}" : "GET READY", White, ai ? 2.6f : 1.8f);
+            if (challenge != null && !ai) Coach(Learn.Told(challenge), 5); rivals?.Reset();
         }
         public bool CanAct()
         {
@@ -186,7 +186,7 @@ namespace Pitwall
             {   // Easy: the car also slows down for the corners by itself
                 var (t, b) = Pilot.Feet(T.line, easyVp, perf, i, c.v, worn); if (b > .02f) { brkIn = Max(brkIn, b); thrIn = 0; } else thrIn = Min(thrIn, Max(t + .1f, .2f)); if (soonOut > 0 && c.v > 18) { thrIn *= 1 - .8f * soonOut; brkIn = Max(brkIn, .35f * soonOut); }
             }
-            if (racing && !ai) { stuckT = Abs(c.v) < 1.5f && P.thr > .5f && raceT > 6 ? stuckT + dt : Min(stuckT, 0); if (stuckT > 2.5f) { stuckT = -20; Coach("Stuck? Tap <b>RESET</b> to go back to the middle of the road, or hold the brake to reverse.", 5); } }
+            if (racing && !ai) { stuckT = Abs(c.v) < 1.5f && P.thr > .5f && raceT > 6 ? stuckT + dt : Min(stuckT, 0); if (stuckT > 2.5f) { stuckT = -20; Coach($"Stuck? {Desk.Say("Tap <b>RESET</b>", $"Press <b>{Desk.Key("R", "X")}</b>")} to go back to the middle of the road, or hold the brake to reverse.", 5); } }
             // ---- reverse: stopped and still holding the brake
             if (racing && !ai) { if (!rev) { revT = brkIn > .5f && thrIn < .1f && c.v < .5f ? revT + dt : 0; if (revT > .6f) rev = true; } else if (V.u > -.25f && (thrIn > .1f || brkIn < .1f)) { rev = false; revT = 0; } } else if (rev) { rev = false; revT = 0; }
             c.steer = ai || arrows && !rookie ? steerIn : U.Approach(c.steer, steerIn, dt * (arrows ? steerIn == 0 ? 10 : Aid.Rate + 3 : Aid.Follow));
@@ -303,7 +303,7 @@ namespace Pitwall
         {
             if (wingGone) { Msg("CONTACT!", Red, .9f); return; } if (easy) sev *= .4f; float was = dmgL + dmgR;
             if (right) dmgR = Min(1, dmgR + sev); else dmgL = Min(1, dmgL + sev); float tot = dmgL + dmgR;
-            if (tot > .9f) { wingGone = true; bool last = lap >= totalLaps; Msg(last ? "FRONT WING GONE" : "FRONT WING GONE · BOX FOR A NEW NOSE", Red, 2.2f); if (!last) Coach("No front wing: much less grip at the front. Tap <b>BOX</b> to stop at the end of the lap for a new nose.", 6); }
+            if (tot > .9f) { wingGone = true; bool last = lap >= totalLaps; Msg(last ? "FRONT WING GONE" : "FRONT WING GONE · BOX FOR A NEW NOSE", Red, 2.2f); if (!last) Coach($"No front wing: much less grip at the front. {Desk.Say("Tap <b>BOX</b>", "Press <b>B</b>")} to stop at the end of the lap for a new nose.", 6); }
             else Msg($"FRONT WING DAMAGE · {Min(100, RoundToInt(tot * 100))}%", Orange, 1.5f);
             Debris(right, Min(5, 1 + RoundToInt((tot - was) * 8)));
         }

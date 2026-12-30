@@ -27,6 +27,7 @@ namespace Pitwall
             m.SetVertexBufferData(raw, at + vo, 0, bytes, 0, MeshUpdateFlags.DontValidateIndices | MeshUpdateFlags.DontRecalculateBounds);
             m.SetIndexBufferData(raw, at + io, 0, ibytes, MeshUpdateFlags.DontValidateIndices | MeshUpdateFlags.DontRecalculateBounds);
         }
+        internal (byte[] raw, int at) Raw => (raw, at);
         public Bounds BoundsOf(int vo, int count)
         {
             Vector3 lo = Vector3.one * 1e9f, hi = -lo;
@@ -69,7 +70,10 @@ namespace Pitwall
             verge = new byte[N]; for (int i = 0; i < N; i++) verge[i] = (byte)(wide < halfW + kerbW + 3.1f || wall[i] < wide - .1f ? 2 : kerb[i] == 1 && wall[i] > halfW + kerbW + 3 ? traps ? 1 : 2 : 0);
             line = new RaceLine(px, pz, nx, nz, i => (Mathf.Max(.75f - halfW, 1.3f - Wall(i, false)), Mathf.Min(halfW - .75f, Wall(i, true) - 1.3f))); off = line.off;
             bounds = new Bounds[d.meshes.Length]; for (int i = 0; i < bounds.Length; i++) { bounds[i] = pack.BoundsOf(d.meshes[i].vo, d.meshes[i].vn); if (d.mats[d.meshes[i].m].kind.StartsWith("tree")) { bounds[i].Expand(new Vector3(24, 0, 24)); bounds[i].Encapsulate(bounds[i].max + Vector3.up * 26); } }
+            if (Film.Rich) { if (Film.On) turf = new Turf(this, d, pack); foreach (var m in d.mats) if (m.kind.StartsWith("facade:") || m.kind == "water") { town = new Town(this, d, pack); break; } if (Film.On) folk = new Folk(this, d, pack, town); foreach (var m in d.mats) if (m.kind == "turf") { yard = new Yard(this, d, pack, town); break; } }
         }
+        /// <summary>blades of grass and leaves of hedges, only for the best graphics on a PC</summary>
+        internal readonly Turf turf; internal readonly Town town; internal readonly Folk folk; readonly Yard yard; internal bool Water { get { foreach (var m in d.mats) if (m.kind == "water") return true; return false; } }
         public int W(int i) { i %= N; return i < 0 ? i + N : i; }
         /// <summary>the TV camera that films point i of the road; the plan comes with the circuit (Tools/tvcams.py)</summary>
         public int CamAt(int i) { int c = -1; for (int q = 0; d.cuts != null && q < d.cuts.Length && (d.cuts[q] <= i || c < 0); q += 2) c = d.cuts[q + 1]; return c; }
@@ -88,7 +92,7 @@ namespace Pitwall
         /// <summary>Makes the scenery in slices, so the loading screen keeps moving. Yields 0 to 1.</summary>
         public IEnumerable<float> Build(bool wet)
         {
-            root = new GameObject("Circuit " + info.id); var mats = new Material[d.mats.Length]; for (int i = 0; i < mats.Length; i++) { mats[i] = Make(d.mats[i], wet); mats[i].name = d.mats[i].kind + i; owned.Add(mats[i]); }
+            root = new GameObject("Circuit " + info.id); var mats = new Material[d.mats.Length]; for (int i = 0; i < mats.Length; i++) { mats[i] = Make(d.mats[i], wet); mats[i].name = d.mats[i].kind + i; owned.Add(mats[i]); } yard?.Load(mats, owned); turf?.Load(mats, owned); folk?.Load(owned, !(night && sky.dusk != 1)); var looks = new Dictionary<(int, string), Material>(); if (town != null) { var plain = Make(new MatDef { kind = "plain", map = "", em = "", blend = "opaque" }, wet); owned.Add(plain); town.Load(plain, root.transform, owned, !(night && sky.dusk != 1)); }
             yield return .1f;
             float slice = Time.realtimeSinceStartup;
             for (int i = 0; i < d.meshes.Length; i++)
@@ -98,9 +102,14 @@ namespace Pitwall
                 pack.Upload(mesh, q.vo, q.vn * 32, q.io, q.@in * (q.big == 1 ? 4 : 2));
                 var b = bounds[i]; mesh.subMeshCount = 1;
                 mesh.SetSubMesh(0, new SubMeshDescriptor(0, q.@in) { bounds = b, vertexCount = q.vn }, MeshUpdateFlags.DontRecalculateBounds | MeshUpdateFlags.DontValidateIndices); mesh.bounds = b;
-                mesh.UploadMeshData(true);
                 var go = new GameObject(def.kind) { layer = def.kind is "kerb" or "paint" ? 8 : def.kind is "steel" or "fence" or "gloss" || def.kind.StartsWith("wall") ? 9 : 0 }; go.transform.SetParent(root.transform, false); go.AddComponent<MeshFilter>().sharedMesh = mesh;
-                var r = go.AddComponent<MeshRenderer>(); r.sharedMaterial = mats[q.m]; r.receiveShadows = true; r.shadowCastingMode = def.cast == 1 && def.blend is "opaque" or "cut" && !(night && sky.dusk != 1) ? ShadowCastingMode.On : ShadowCastingMode.Off;      // at night light comes from lamps on every side
+                var r = go.AddComponent<MeshRenderer>(); r.sharedMaterial = mats[q.m];
+                if (town != null && town.looks.TryGetValue(i, out var parts))
+                {   // Monaco: the houses of this piece have different fronts
+                    var ms = new Material[parts.Count]; mesh.subMeshCount = parts.Count;
+                    for (int e = 0; e < ms.Length; e++) { var (style, from, n) = parts[e]; mesh.SetSubMesh(e, new SubMeshDescriptor(from, n) { bounds = b, vertexCount = q.vn }, MeshUpdateFlags.DontRecalculateBounds | MeshUpdateFlags.DontValidateIndices); var key = (q.m, style); if (!looks.TryGetValue(key, out var x)) { x = Make(new MatDef { kind = "facade:" + style, map = def.map, em = def.em, blend = def.blend, unlit = def.unlit, two = def.two, nofog = def.nofog, cast = def.cast, size = def.size }, wet); x.name = style; owned.Add(x); looks[key] = x; } ms[e] = x; } r.sharedMaterials = ms;
+                }
+                mesh.UploadMeshData(true); r.receiveShadows = true; r.shadowCastingMode = def.cast == 1 && def.blend is "opaque" or "cut" && !(night && sky.dusk != 1) ? ShadowCastingMode.On : ShadowCastingMode.Off;      // at night light comes from lamps on every side
                 r.lightProbeUsage = LightProbeUsage.Off; r.reflectionProbeUsage = ReflectionProbeUsage.Off; r.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion;
                 if (Time.realtimeSinceStartup - slice > .012f) { yield return .1f + .85f * i / d.meshes.Length; slice = Time.realtimeSinceStartup; }
             }
@@ -111,7 +120,7 @@ namespace Pitwall
         public static void Reach(Camera cam)
         {
             float k = (Store.Opt.gfx == 0 ? .75f : Store.Opt.gfx == 1 ? 1 : 1.6f) * .64f / Mathf.Tan(cam.fieldOfView * .5f * Mathf.Deg2Rad); if (Mathf.Abs(k - zoom) < zoom * .08f) return;
-            zoom = k; reach[8] = 420 * k; reach[9] = 620 * k; cam.layerCullDistances = reach; cam.layerCullSpherical = true;
+            zoom = k; reach[8] = 420 * k; reach[9] = 620 * k; if (!Film.On && Store.Opt.gfx > 1) k /= 1.4f; reach[Town.Fine] = (Film.On ? 75 : 50) * k; reach[Town.Coarse] = (Film.On ? 420 : 250) * k; cam.layerCullDistances = reach; cam.layerCullSpherical = true;
         }
         public GameObject Quads(string name, List<Vector3> v, List<Vector2> uv, List<Color> c, List<int> id, Material m)
         {
@@ -155,22 +164,23 @@ namespace Pitwall
                 case "tree":
                     x = new Material(Sh("Tree")); x.SetTexture("_MainTex", Resources.Load<Texture2D>("tree/" + sub)); x.SetTexture("_Bump", Resources.Load<Texture2D>("tree/" + sub + "_n")); x.SetVector("_Size", new Vector4(m.size[0], m.size[1], m.size[2], 0)); x.renderQueue = 2460;
                     x.SetVector("_Tint", sub switch { "spruce" => new Vector4(.56f, .74f, .74f, .8f), "pine" => new Vector4(1, 1.18f, 1.08f, .8f), "broad" => new Vector4(1.8f, 1.4f, 1.5f, .8f), "oak" => new Vector4(2.1f, 1.66f, 1.9f, .8f), "poplar" => new Vector4(2.05f, 1.65f, 1.95f, .8f), "umbrella" => new Vector4(1.35f, 1.46f, 1.6f, .8f), "eucalyptus" => new Vector4(1.85f, 1.28f, 2.05f, .8f), _ => new Vector4(1, 1, 1, .8f) });
-                    x.SetVector("_Bark", sub is "palm" or "shrub" or "marram" ? new Vector4(1, 1, 1, .75f) : new Vector4(1.5f, 1.5f, 1.5f, .5f)); return x;
+                    x.SetVector("_Bark", sub is "palm" or "shrub" or "marram" ? new Vector4(1, 1, 1, .75f) : new Vector4(1.5f, 1.5f, 1.5f, .5f)); if (Film.On) x.SetFloat("_SrcA", 1); return x;
                 case "garage":
                     x = new Material(Sh("Garage")); x.SetTexture("_MainTex", Surf("garage")); x.SetTexture("_GlowTex", Surf("garage_lit")); x.SetTexture("_Front", Surf("garage_men")); x.SetFloat("_Lamps", night ? 1 : .9f); break;
                 default:
                     x = new Material(Sh("World")); if (m.map != "") x.SetTexture("_MainTex", Tex(m.map)); if (m.em != "" && m.em != "lit") { x.SetTexture("_GlowTex", Tex(m.em)); x.EnableKeyword("GLOWMAP"); } x.SetFloat("_NoFog", m.nofog); x.SetTexture("_Grain", Surf("concrete_n"));
                     void Lit(string n) { if (m.em == "") return; x.SetTexture("_GlowTex", Surf(n)); x.EnableKeyword("GLOWMAP"); }
-                    if (k == "facade") { x.SetTexture("_MainTex", Surf("f_" + sub)); x.EnableKeyword("FACADE"); Lit("f_" + sub + "_lit"); }
-                    else if (k == "house") { x.SetTexture("_MainTex", Surf("f_house")); x.EnableKeyword("FACADE"); Lit("f_house_lit"); }
+                    void Deep(string n) { if (!Film.Rich) return; if (Film.On) { x.SetTexture("_High", Surf("f_" + n + "_h")); x.SetTexture("_ShopHigh", Surf("f_shops_h")); } x.SetTexture("_Shop", Surf("f_shops")); x.SetFloat("_Street", n is "riviera" or "old" or "mixed" or "stone" or "terrace" or "grid" or "pastel" or "belle" ? 1 : 0); x.SetFloat("_Look", n == "pastel" ? 1 : 0); }      // for the best graphics on a PC: how far windows sit back, and shops at street level
+                    if (k == "facade") { x.SetTexture("_MainTex", Surf("f_" + sub)); x.EnableKeyword("FACADE"); Lit("f_" + sub + "_lit"); Deep(sub); }
+                    else if (k == "house") { x.SetTexture("_MainTex", Surf("f_house")); x.EnableKeyword("FACADE"); Lit("f_house_lit"); Deep("house"); }
                     else if (k == "board") x.SetTexture("_MainTex", Surf(sub == "gp" ? "gp/" + info.id : "boards"));
                     else if (k == "fence") { x.SetTexture("_MainTex", Surf("fence")); x.EnableKeyword("WIRE"); }
-                    else if (k is "crowd" or "crew") x.SetTexture("_MainTex", Surf(k)); else if (k == "people") { x.SetTexture("_MainTex", Surf("crowd")); x.EnableKeyword("SEATS"); }
+                    else if (k is "crowd" or "crew") { x.SetTexture("_MainTex", Surf(k)); if (Film.On) x.SetFloat("_Street", k == "crowd" ? 2 : 3); } else if (k == "people") { x.SetTexture("_MainTex", Surf("crowd")); x.EnableKeyword("SEATS"); }
                     else if (m.unlit == 1) x.EnableKeyword("KIND_UNLIT"); else if (m.map == "" && k != "gloss") x.EnableKeyword("PLAIN"); break;
             }
             x.SetFloat("_Cull", m.two == 1 ? 0 : 1);     // the baked triangles run the web's way round, so what Unity calls the front is the inside
             if (m.blend == "cut") { x.EnableKeyword("CUTOUT"); x.renderQueue = 2450; }
-            else if (m.blend != "opaque") { x.SetFloat("_Src", 5); x.SetFloat("_Dst", m.blend == "add" ? 1 : 10); x.SetFloat("_SrcA", 0); x.SetFloat("_DstA", m.blend == "add" ? 1 : 10); x.SetFloat("_ZW", 0); x.renderQueue = k == "floor" ? 2150 : 2900; }
+            else if (m.blend != "opaque") { x.SetFloat("_Src", 5); x.SetFloat("_Dst", m.blend == "add" ? 1 : 10); x.SetFloat("_SrcA", Film.On ? 1 : 0); x.SetFloat("_DstA", m.blend == "add" ? 1 : 10); x.SetFloat("_ZW", 0); x.renderQueue = k == "floor" ? 2150 : 2900; }
             else x.renderQueue = k == "ground" ? 2100 : 2000;                 // the ground last: most of it is hidden
             return x;
         }
@@ -180,7 +190,7 @@ namespace Pitwall
             // tint: takes the photographs to how grass, sand and gravel really look at midday (they were taken in shade, or with strong colours)
             var (a, b, size, deep, tint) = kind switch
             {
-                "sand" => ("sand", "earth", new Vector4(9, 7, .55f, .8f), .8f, new Vector4(.78f, .84f, .92f)), "pave" => ("pave", "earth", new Vector4(5, 6, .7f, .95f), .4f, new Vector4(1, 1, 1)), "apron" => ("pave", "pave", new Vector4(4, 9, .3f, .9f), .4f, new Vector4(7.4f, 7.3f, 7.4f)),
+                "sand" => ("sand", "earth", new Vector4(9, 7, .55f, .8f), .8f, new Vector4(.78f, .84f, .92f)), "pave" => ("pave", "earth", new Vector4(5, 6, .7f, .95f), .4f, new Vector4(1, 1, 1)), "apron" => ("pave", "pave", new Vector4(4, 9, .3f, .9f), .4f, Film.Rich ? new Vector4(7.2f, 6.95f, 6.5f) : new Vector4(7.4f, 7.3f, 7.4f)),
                 "gravel" => ("gravel", "gravel", new Vector4(1.5f, 4.1f, .3f, .8f), 1.1f, new Vector4(.72f, .76f, .86f)), "dry" => ("dry", "grass", new Vector4(3, 3.4f, .42f, .72f), .7f, new Vector4(.66f, .68f, .82f)),
                 "lawn" or "turf" => ("lawn", "grass", new Vector4(2.6f, 3.1f, .5f, .85f), .6f, new Vector4(1.02f, .76f, 1.65f)), "floor" => ("forest", "earth", new Vector4(3.4f, 5.1f, .62f, .95f), .9f, new Vector4(1.5f, 1.2f, 2.1f)),
                 "terr" or "field" => ("grass", "grass", new Vector4(3.1f, 11, .3f, .8f), .5f, new Vector4(8.6f, 6.2f, 22)), _ => ("grass", "dry", new Vector4(2.9f, 3.7f, .56f, .88f), .7f, new Vector4(1.06f, .86f, 1.55f)),
@@ -196,6 +206,6 @@ namespace Pitwall
         }
         static Texture2D Tex(string n) { var t = Resources.Load<Texture2D>("tex/" + n); if (!t) Debug.LogWarning("Missing texture " + n); return t; }
         public void Own(UnityEngine.Object o) => owned.Add(o);
-        public void Dispose() { if (root) UnityEngine.Object.Destroy(root); owned.ForEach(UnityEngine.Object.Destroy); owned.Clear(); Resources.UnloadUnusedAssets(); }
+        public void Dispose() { turf?.Dispose(); folk?.Dispose(); if (root) UnityEngine.Object.Destroy(root); owned.ForEach(UnityEngine.Object.Destroy); owned.Clear(); Resources.UnloadUnusedAssets(); }
     }
 }
